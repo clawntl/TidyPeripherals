@@ -5,6 +5,8 @@ version, and the section becomes the release notes on GitHub.
 
 ## Unreleased
 
+- OpenPeriph now has a licence: AGPL-3.0.
+
 ## v0.6.6 (2026-11-27)
 
 - A keyboard that has only just been plugged in is read again a few times before OpenPeriph says

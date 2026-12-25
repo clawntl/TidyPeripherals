@@ -68,5 +68,10 @@ faint smoke, or a picture of your own.
 - [Protocols](docs/protocols/): how OpenPeriph talks to each device, with sources.
 - [Changelog](CHANGELOG.md).
 
+## Licence
+
+[AGPL-3.0](LICENSE). The Inter typeface is under the SIL Open Font Licence
+(`assets/fonts/Inter-LICENSE.txt`).
+
 OpenPeriph isn't affiliated with QMK, VIA, Cooler Master, CIY or Attack Shark. It writes settings
 to your devices' own memory: use it at your own risk.
