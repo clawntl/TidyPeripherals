@@ -1,0 +1,26 @@
+name: Build
+
+# Every push and pull request: test, and make the release files for Windows and Linux with
+# tidy-kit (what goes into them is in tidy.toml). Nothing is published.
+#
+# Releasing: Actions tab -> Build -> Run workflow, and choose which part of the version to raise. That
+# commits the version to main and publishes the release, with the notes from CHANGELOG.md.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Which part of the version to raise for the release
+        type: choice
+        options: [patch, minor, major, none]
+
+jobs:
+  app:
+    uses: clawntl/tidy-kit/.github/workflows/app.yml@main
+    permissions:
+      contents: write
+    with:
+      release: ${{ inputs.release }}
+      macos: false
+      apt: libxkbcommon-dev libgl1-mesa-dev

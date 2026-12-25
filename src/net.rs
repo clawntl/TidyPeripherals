@@ -91,3 +91,17 @@ pub fn verify(data: &[u8], sha256: Option<&str>) -> Result<(), String> {
         Err("The download is damaged (its checksum doesn't match GitHub's).".into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checksum() {
+        // sha256("abc")
+        let h = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert!(verify(b"abc", Some(h)).is_ok());
+        assert!(verify(b"abd", Some(h)).is_err());
+        assert!(verify(b"abd", None).is_ok());
+    }
+}

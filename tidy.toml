@@ -1,0 +1,26 @@
+# What tidy-kit's `tidy-pack` needs to make OpenPeriph's release files. Every key is explained in
+# crates/tidy-pack/src/config.rs of https://github.com/clawntl/tidy-kit.
+name = "OpenPeriph"
+program = "openperiph"
+description = "Settings for keyboards and mice, without the vendor software"
+publisher = "clawntl"
+homepage = "https://github.com/clawntl/openperiph"
+license = "AGPL-3.0-only"
+license_file = "LICENSE"
+files = ["README.md", "CHANGELOG.md"]
+
+[windows]
+# Never change it: updates find the installed version by it.
+id = "OpenPeriph"
+icon = "assets/icons/openperiph.ico"
+running = ["OpenPeriph.Running"]
+# No `folders`: what is in %APPDATA%\OpenPeriph (remapped keys, imported definitions) cannot be read back
+# from every device, so removing the app leaves it there.
+# The installer of versions up to 0.6.6.
+inno = "{0DC0E32C-BE0B-4132-B0F4-7D5BB88BD599}"
+
+[linux]
+icon = "packaging/linux/openperiph.svg"
+categories = ["Settings", "HardwareSettings", "Utility"]
+keywords = ["keyboard", "mouse", "QMK", "VIA", "keymap", "RGB", "lighting", "firmware"]
+rules = "packaging/linux/60-openperiph.rules"

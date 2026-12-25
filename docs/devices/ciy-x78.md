@@ -15,7 +15,7 @@ The CIY X78 is a UK ISO keyboard (USB 258A:0016). It runs its own firmware, not 
   the keyboard's per-key colours (Game mode, group M5), the same way the original app shows
   colours like orange. Fn+5 switches back to it on the keyboard. Groups M1–M4 aren't changed.
 
-Changes are made in the app first. **Apply to device** then sends them. OpenPeriph keeps its own
+Changes are made in the app first. **Apply** then sends them. OpenPeriph keeps its own
 copy of your key settings, because the keyboard can't report its key table back.
 
 ## With SMK firmware
@@ -26,7 +26,7 @@ SMK. From its version 0.2.0 it speaks VIA, and OpenPeriph shows the keyboard as
 can be read back), and lighting (effect, brightness, speed and a colour for the solid effect).
 The definition is bundled (`definitions/ciy_x78_smk_iso.json`).
 
-**Firmware updates**: the Device page offers new releases of smk-ciy-x78, as for the SK620. The
+**Firmware updates**: the **Device** tab offers new releases of smk-ciy-x78, as for the SK620. The
 update goes through the keyboard's own update mode (its ISP bootloader, with the protocol of
 [sinowisp](https://github.com/karstx/sinowisp)): OpenPeriph first reads the bootloader and only
 carries on if it is the one we know (MD5 `571ea8b3…`); it never writes the bootloader. After

@@ -17,32 +17,46 @@ target\release\openperiph.exe      # Windows
 Options:
 
 - `--demo` adds a simulated SK620, so you can try the QMK pages without one.
-- `--screenshot <file.png> --page <page>` opens the window quietly, draws it, saves a picture and
-  exits. Pages: `home`, `keys`, `lighting`, `colour`, `macros`, `settings`, `mouse`,
-  `mouse-device`, `x78`, `x78-lighting`, `about`, `fw-update`, `app-update`, `flashing`. The
-  pictures in `docs/images` are made this way.
+- `--look light|dark` for this run only, `--no-update-check`.
+- `--screenshot <file.png> --page <page>` draws the window, saves a picture and exits. Pages: `home`,
+  `keys`, `lighting`, `colour`, `macros`, `settings`, `mouse`, `mouse-device`, `x78`, `x78-lighting`,
+  `x78-any`, `about`, `fw-update`, `fw-replug`, `app-update`, `flashing`. `--click X,Y` (repeatable)
+  clicks first, `--find TEXT` looks for a key, `--after SECONDS` waits longer. Nothing is saved, and the
+  Apply button sends nothing. **QMK pages do write to a keyboard:** only click on them with the simulated one.
+  The pictures in `docs/images` are made this way.
 
 Code is formatted with `cargo fmt` (see `rustfmt.toml`).
 
 The app icon (`assets/icons/`, `packaging/linux/openperiph.svg`) is drawn by
 `python3 tools/make_icons.py`. On Windows, `build.rs` puts it into `openperiph.exe`.
 
-The Windows installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) 6 from
-`packaging/windows/openperiph.iss`:
-`iscc /DAppVersion=0.5.0 packaging\windows\openperiph.iss` (after `cargo build --release`). It
-writes `dist\openperiph-setup-x64.exe`.
+The installer and the packages are made by tidy-kit's `tidy-pack` from `tidy.toml`.
 
 ## Layout of the code
 
 | Path | What |
 | --- | --- |
-| `src/app.rs`, `src/app/` | The window: `shell.rs` (top bar, home, navigation, about), `theme.rs` (colours, fonts, background, icons, device drawings), `qmk_ui.rs` (QMK pages) |
+| `src/app.rs` | The window's state, looking for devices, what comes back from them |
+| `src/app/` | The pages: `shell.rs` (list at the left, status bar, Settings), `home.rs` (devices, and the frame of a device's page), `keys.rs`, `lighting.rs`, `mouse.rs`, `macros.rs`, `device.rs` (Device tab and questions), `qmk.rs` (connection, firmware and backups of QMK keyboards) |
+| `src/art.rs`, `src/backdrop.rs` | Drawings of devices and the colours of their lights; the background |
+| `src/look.rs` | Small controls tidy-ui does not have, drawn with its theme |
+| `src/settings.rs`, `src/store.rs` | The app's settings; what is kept for each device |
 | `src/drivers/` | One driver per device type |
 | `src/qmk/` | VIA protocol, definitions, keycodes, macros, firmware updates |
 | `src/hid.rs` | HID on Windows and Linux (hidraw) |
-| `src/selfupdate.rs`, `src/net.rs` | Updates from GitHub |
+| `src/net.rs` | Keyboard firmware from GitHub |
 | `definitions/` | Bundled VIA definitions |
-| `packaging/` | Arch package, Windows installer, desktop file, udev rules |
+| `tidy.toml`, `packaging/` | What goes into the installer and the packages; icon and udev rules |
+
+### The look: tidy-kit
+
+[tidy-kit](https://github.com/clawntl/tidy-kit) is shared by all our apps, so that they look and work alike:
+`tidy-ui` has the theme and the controls, `tidy-app` the window and the pictures, `tidy-store` the
+settings file, `tidy-update-ui` the updates. No colours, fonts or sizes in the pages: a test in `main.rs`
+checks it. `cargo update -p tidy-ui` takes the newest kit from its `main`.
+
+What is sunk holds a value or a choice, what is raised is there to press. Blue is for the chosen one and the
+main action, green only for dots.
 
 ## Adding a device
 
@@ -60,26 +74,20 @@ To regenerate the QMK keycode table from a QMK checkout:
 
 ## Releasing
 
-GitHub Actions tests and builds every push and pull request for Windows, Linux and Arch.
+GitHub Actions tests and builds every push and pull request for Windows and Linux, with the installer and
+the packages.
 
 To release:
 
 1. Write what changed under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md). This becomes the
    release notes.
-2. On GitHub, open **Actions → Release → Run workflow**, pick **patch**, **minor** or **major**,
-   and run it.
+2. On GitHub, open **Actions → Build → Run workflow** and pick what kind of release it is.
 
-The workflow raises the version in `Cargo.toml` and commits it to `main`. It then builds
-everything and publishes the release with `openperiph.exe`, the Linux program, the Arch package, a
-zip, a tar.gz and `SHA256SUMS`. Installed copies of OpenPeriph offer the update when they start.
-
-Ordinary pushes are only built, never released. To release the version that's already in
-`Cargo.toml`, pick **none** instead of patch, minor or major.
+The workflow raises the version, builds everything and publishes the release. Installed copies of
+OpenPeriph offer the update when they start. Ordinary pushes are only built, never released.
 
 ## Credits
 
-- [Inter](https://rsms.me/inter/) typeface by Rasmus Andersson, under the SIL Open Font Licence
-  (`assets/fonts/Inter-LICENSE.txt`).
 - The device photos in `assets/devices/` are the makers' product photos (Attack Shark, CIY,
   Cooler Master) with the backgrounds removed. The CIY photo shows the X77 (French layout).
 - The QMK/VIA support follows QMK's own source. The device protocols credit their sources in

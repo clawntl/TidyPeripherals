@@ -3,11 +3,16 @@ name = "openperiph"
 version = "0.6.6"
 edition = "2021"
 description = "Open settings app for PC peripherals (QMK/VIA keyboards, CIY X78 keyboard, Attack Shark R5 ULTRA mouse) without the vendor software, for Windows and Linux"
-# Only these affect the build (keeps cargo from looking into makepkg's folders in packaging/).
+# Only these affect the build.
 include = ["/src", "/assets", "/definitions", "/build.rs", "/Cargo.toml", "/Cargo.lock"]
 
 [dependencies]
-eframe = "0.37.0"
+eframe = "0.38.1"
+# The look, the start, the settings file and the updates: https://github.com/clawntl/tidy-kit
+tidy-app = { git = "https://github.com/clawntl/tidy-kit" }
+tidy-store = { git = "https://github.com/clawntl/tidy-kit" }
+tidy-ui = { git = "https://github.com/clawntl/tidy-kit" }
+tidy-update-ui = { git = "https://github.com/clawntl/tidy-kit" }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

@@ -18,7 +18,8 @@ pub struct Saved {
     pub mouse: Option<MouseState>,
 }
 
-fn dir() -> Option<PathBuf> {
+/// The app's folder.
+pub fn dir() -> Option<PathBuf> {
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute()))
@@ -67,7 +68,7 @@ pub fn import_definition(text: &str, vendor_id: u16, product_id: u16) -> Result<
     std::fs::write(d.join(format!("{vendor_id:04x}_{product_id:04x}.json")), text).map_err(|e| e.to_string())
 }
 
-/// App-wide choices.
+/// App-wide choices of versions up to 0.6; they are in `settings.json` now.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Prefs {
     /// "plain" (or empty), "smoke" or "picture".
@@ -77,12 +78,6 @@ pub struct Prefs {
 
 pub fn prefs() -> Prefs {
     dir().map(|d| d.join("prefs.json")).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
-}
-
-pub fn save_prefs(p: &Prefs) -> Result<(), String> {
-    let d = dir().ok_or("No folder to save settings in.")?;
-    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    std::fs::write(d.join("prefs.json"), serde_json::to_string_pretty(p).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
 const PICTURE_TYPES: [&str; 4] = ["png", "jpg", "jpeg", "webp"];

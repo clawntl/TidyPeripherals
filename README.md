@@ -16,8 +16,8 @@ works offline, and nothing has to keep running in the background afterwards.
 - **Backups** of a keyboard's keymap, macros and lighting.
 - **Updates itself** from GitHub releases.
 
-Plug a device in and it gets a tab along the top and a card on the Home page. Devices that aren't
-plugged in stay out of the way; **About** (the ⓘ button) lists everything that's supported.
+Plug a device in and it shows up at the left and on the **Devices** page. Devices that aren't plugged in
+stay out of the way; **Settings → Supported devices** lists everything the app knows.
 
 | | |
 | --- | --- |
@@ -37,41 +37,46 @@ plugged in stay out of the way; **About** (the ⓘ button) lists everything that
 
 Get the latest version from [Releases](https://github.com/clawntl/openperiph/releases/latest):
 
-- **Windows:** `openperiph-setup-x64.exe` installs it with a Start menu entry and an
-  uninstaller (no administrator rights needed). Or download `openperiph.exe` and just run it
-  from anywhere: it's portable and installs nothing.
+- **Windows:** `openperiph-…-windows-x64-setup.exe` installs it with a Start menu entry and an
+  uninstaller (no administrator rights needed). Or unpack `openperiph-…-windows-x64.zip` and just
+  run the program: it installs nothing.
 - **Arch Linux and CachyOS:** download the `.pkg.tar.zst` file, then
   `sudo pacman -Syu && sudo pacman -U openperiph-*-x86_64.pkg.tar.zst`.
-- **Other Linux:** download `openperiph-linux-x64`, make it executable and run it.
+- **Debian and Ubuntu:** download the `.deb` file, then `sudo apt install ./openperiph_*_amd64.deb`.
+- **Other Linux:** unpack `openperiph-…-linux-x64.tar.gz` and run the program.
 
-On Linux, devices need a udev rule before you can use them without root. The Arch package
-installs these rules. Otherwise, OpenPeriph shows **Allow access** and adds the rule for you. See
+If you have version 0.6.6 or older from the Windows installer, run the new installer once yourself:
+the old version can't start it. It updates your installation and keeps your settings.
+
+On Linux, devices need a udev rule before you can use them without root. The Arch and Debian
+packages install these rules. Otherwise, OpenPeriph shows **Allow access** and adds the rule for you. See
 [Linux](docs/linux.md).
 
 ## Updates
 
-OpenPeriph checks GitHub when it starts. If there's a newer version, it asks whether to update.
-It downloads the new version, checks its SHA-256, installs it and restarts. The Arch package is
-updated with pacman, and you're asked for your password.
+OpenPeriph looks for a newer version when it starts and marks **Settings** with a dot when there is one.
+**Settings → Updates** installs it: the download is checked, installed, and the app starts again. You can
+also get previews there, go back to an older version, or switch the check off.
 
-Keyboards with firmware updates (the SK620) are checked when you plug them in, in the same way.
+Keyboards with firmware updates (the SK620) are checked when you plug them in, and you're asked first.
 
 ## Look
 
-The app has a neutral dark theme. **About → Appearance** sets what's behind the panels: plain,
-faint smoke, or a picture of your own.
+The app looks and works like our other apps, [CAN Bench](https://github.com/clawntl/can-bench) and
+[Open Logic](https://github.com/clawntl/open-logic): it is built with
+[tidy-kit](https://github.com/clawntl/tidy-kit). **Settings → General** has the theme (light, dark, or as
+your desktop) and what's behind the panels: plain, faint smoke, or a picture of your own.
 
 ## More
 
-- [Linux](docs/linux.md): installing, udev rules, building the Arch package.
+- [Linux](docs/linux.md): installing, udev rules, the packages.
 - [Development](docs/development.md): building, adding a device, releasing.
 - [Protocols](docs/protocols/): how OpenPeriph talks to each device, with sources.
 - [Changelog](CHANGELOG.md).
 
 ## Licence
 
-[AGPL-3.0](LICENSE). The Inter typeface is under the SIL Open Font Licence
-(`assets/fonts/Inter-LICENSE.txt`).
+[AGPL-3.0](LICENSE).
 
 OpenPeriph isn't affiliated with QMK, VIA, Cooler Master, CIY or Attack Shark. It writes settings
 to your devices' own memory: use it at your own risk.

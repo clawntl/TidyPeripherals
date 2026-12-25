@@ -12,24 +12,22 @@ sudo pacman -Syu
 sudo pacman -U openperiph-*-x86_64.pkg.tar.zst
 ```
 
-Or build it from this repository. This uses only official packages:
-
-```
-sudo pacman -Syu
-sudo pacman -S --needed base-devel git rust
-git clone https://github.com/clawntl/openperiph
-cd openperiph/packaging/arch
-makepkg -si
-```
-
 The package installs `openperiph`, a menu entry, and udev rules for every supported device
 (including the SK620's bootloader), so nothing needs root. OpenPeriph updates the package itself
 when a new release comes out. Remove it with `sudo pacman -R openperiph`.
 
+## Debian and Ubuntu
+
+Install the package from a release. It has the same menu entry and udev rules:
+
+```
+sudo apt install ./openperiph_*_amd64.deb
+```
+
 ## Other distributions
 
-Download `openperiph-linux-x64` from a release, make it executable (`chmod +x`) and run it. If
-you keep it in a folder you can write to, such as `~/.local/bin`, OpenPeriph can update itself.
+Unpack `openperiph-…-linux-x64.tar.gz` from a release and run the program. If you keep it in a folder you
+can write to, such as `~/.local/bin`, OpenPeriph can update itself.
 
 ## Device access (udev)
 

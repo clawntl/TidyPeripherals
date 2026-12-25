@@ -10,7 +10,7 @@ and nothing has to keep running afterwards.
 - **Keymap** on every layer, with any QMK keycode: letters and symbols, shortcuts (modifiers +
   key), media and mouse keys, layer keys (MO, TG, TO, OSL, TT, LT…), mod-tap, one-shot
   modifiers, macros, lighting keys, QMK keys (boot, debug…) and the keyboard's own keycodes.
-  **Any** takes a keycode typed by name or number.
+  The search field finds keys by name, and also takes any keycode typed by name or number.
 - **Lighting**: the keyboard's own VIA menus, or the standard ones for the lighting its firmware
   has (RGB Matrix, RGB Light, LED Matrix, backlight). Colours have a hue × saturation picker, a
   hex box and presets.
@@ -26,8 +26,8 @@ definition** (a JSON file). Lighting and macros work without one.
 
 - Bundled: the Cooler Master SK620.
 - Others: download the keyboard's JSON from [the-via/keyboards](https://github.com/the-via/keyboards)
-  (folder `v3`) or get it from the keyboard's maker. Then use **Import VIA definition** on the
-  keyboard's page. OpenPeriph keeps a copy in its settings folder (`%APPDATA%\OpenPeriph\definitions` on
+  (folder `v3`) or get it from the keyboard's maker. Then import it on the keyboard's
+  **Keymap** or **Device** tab. OpenPeriph keeps a copy in its settings folder (`%APPDATA%\OpenPeriph\definitions` on
   Windows, `~/.config/OpenPeriph/definitions` on Linux).
 
 Keyboards with an older VIA protocol than 12 (firmware from before QMK 0.20) aren't supported.

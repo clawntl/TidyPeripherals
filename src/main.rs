@@ -6,70 +6,79 @@
 //! See docs/protocols/ for how the app talks to each.
 
 mod app;
+mod art;
+mod backdrop;
 mod device;
 mod drivers;
 mod hid;
 mod keycodes;
+mod look;
 mod net;
 mod qmk;
-mod selfupdate;
+mod settings;
 mod store;
 #[cfg(target_os = "linux")]
 mod usbfs;
 
-use std::path::PathBuf;
+use std::time::Duration;
 
-use eframe::egui;
-
-/// Held while OpenPeriph runs, so the Windows installer can wait for it to quit before replacing
-/// it (see `packaging/windows/openperiph.iss`).
-#[cfg(windows)]
-fn hold_running_mutex() {
-    use windows_sys::Win32::System::Threading::CreateMutexW;
-    let name: Vec<u16> = "OpenPeriph.Running".encode_utf16().chain(std::iter::once(0)).collect();
-    // never closed: Windows releases it when the process ends
-    let _ = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
-}
+const HELP: &str = "openperiph [--demo] [--look light|dark] [--no-update-check] [--find TEXT] [--page home|keys|lighting|colour|macros|settings|mouse|mouse-device|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
 
 fn main() -> eframe::Result<()> {
-    #[cfg(windows)]
-    hold_running_mutex();
-    let mut args = std::env::args().skip(1);
-    let mut screenshot: Option<PathBuf> = None;
-    // Hidden option for checks: --page lighting | mouse | macros | settings
-    let mut page: Option<String> = None;
-    // --demo adds a simulated QMK keyboard (an SK620) to try the QMK pages without one.
-    let mut demo = false;
-    while let Some(a) = args.next() {
-        if a == "--screenshot" {
-            screenshot = args.next().map(PathBuf::from);
-        } else if a == "--page" {
-            page = args.next();
-        } else if a == "--demo" {
-            demo = true;
-        } else if a == "--help" || a == "-h" {
-            println!("openperiph [--demo] [--screenshot FILE.png [--page home|keys|lighting|colour|macros|settings|mouse|x78|about|fw-update|app-update|flashing]]");
-            return Ok(());
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{HELP}");
+        return Ok(());
+    }
+    let mut shot = tidy_app::Shot::from_args(&mut args);
+    if let Some(shot) = &mut shot {
+        // the devices are looked for first
+        if shot.after.is_zero() {
+            shot.after = Duration::from_secs(2);
         }
     }
+    let live = shot.is_none();
+    let restart = app::Restart::default();
+    let left = restart.clone();
+    let result = tidy_app::Start::new("OpenPeriph", "openperiph")
+        .size([1240.0, 800.0], [1040.0, 680.0])
+        .icon(include_bytes!("../assets/icons/openperiph.png"))
+        .running("OpenPeriph.Running")
+        .shot(shot)
+        .run(move |cc| {
+            tidy_ui::theme::install(&cc.egui_ctx);
+            Box::new(app::App::new(&cc.egui_ctx, &args, live, left))
+        });
+    // Only now, with the old window closed.
+    if let Some(updates) = restart.take() {
+        if let Err(e) = updates.restart() {
+            eprintln!("openperiph: {e}");
+        }
+    }
+    result
+}
 
-    let mut viewport = egui::ViewportBuilder::default()
-        .with_title("OpenPeriph")
-        .with_inner_size([1240.0, 780.0])
-        .with_min_inner_size([980.0, 640.0])
-        // matches openperiph.desktop, so Linux desktops show the menu entry's icon
-        .with_app_id("openperiph");
-    if let Ok(icon) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/openperiph.png")) {
-        viewport = viewport.with_icon(std::sync::Arc::new(icon));
-    }
-    if screenshot.is_some() {
-        // Open quietly behind other windows so a check never gets in the way.
-        viewport = viewport.with_active(false);
-        #[cfg(windows)]
-        {
-            viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
+#[cfg(test)]
+mod tests {
+    /// Colours, fonts and shapes belong to tidy-ui, so that updating it restyles the app. What it does
+    /// not have is in `look.rs`; pictures of devices and the colours of their lights are in `art.rs`.
+    #[test]
+    fn the_look_is_left_to_the_kit() {
+        let files = [
+            ("app.rs", include_str!("app.rs")),
+            ("app/device.rs", include_str!("app/device.rs")),
+            ("app/home.rs", include_str!("app/home.rs")),
+            ("app/keys.rs", include_str!("app/keys.rs")),
+            ("app/lighting.rs", include_str!("app/lighting.rs")),
+            ("app/macros.rs", include_str!("app/macros.rs")),
+            ("app/mouse.rs", include_str!("app/mouse.rs")),
+            ("app/qmk.rs", include_str!("app/qmk.rs")),
+            ("app/shell.rs", include_str!("app/shell.rs")),
+        ];
+        for (file, code) in files {
+            for own in ["from_rgb(", "Color32::WHITE", "FontId", "Visuals", "set_visuals", "RichText"] {
+                assert!(!code.contains(own), "{file} uses {own}");
+            }
         }
     }
-    let options = eframe::NativeOptions { viewport, ..Default::default() };
-    eframe::run_native("OpenPeriph", options, Box::new(move |cc| Ok(Box::new(app::OpenPeriphApp::new(cc, screenshot, page, demo)))))
 }

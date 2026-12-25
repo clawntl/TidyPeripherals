@@ -1,10 +1,23 @@
 # Changelog
 
-Write changes under **Unreleased** as you make them. Releasing turns that heading into the new
-version, and the section becomes the release notes on GitHub.
+Write changes under **Unreleased** as you make them. Releasing (Actions → Build → Run workflow)
+turns that heading into the new version, and the section becomes the release notes on GitHub.
 
 ## Unreleased
 
+- **New look**, shared with our other apps: the devices are at the left, a device's pages are tabs, and there are
+  light and dark colours that can follow your desktop. The smoke and picture backgrounds are still there.
+- **Keys:** the keyboard is on top, and what the chosen key does and what it can do instead are below it. A
+  search finds keys by name; on QMK keyboards it also takes any keycode, like `LT(2, KC_SPC)`.
+- **Lighting:** the effects are a list, next to a picture of the keyboard in the chosen light.
+- **Mouse:** the DPI stages can be dragged along their scale.
+- **Device:** resetting the keymap, clearing the macros and restarting into the bootloader ask first in a window
+  of their own, and can't be started while firmware is being written.
+- **Updates** are in the settings, marked with a dot when there is one. They can also offer previews or install a
+  certain version.
+- New: a **Debian / Ubuntu** package.
+- **Windows installer:** it is a new one. Version 0.6.6 and older cannot start it by themselves: download
+  `openperiph-…-windows-x64-setup.exe` once and run it. It updates your installation and keeps your settings.
 - OpenPeriph now has a licence: AGPL-3.0.
 
 ## v0.6.6 (2026-11-27)

@@ -4,16 +4,14 @@ The SK620 (UK ISO) can run QMK with the firmware from
 [clawntl/qmk-sk620](https://github.com/clawntl/qmk-sk620). OpenPeriph includes its VIA definition,
 so everything on the [QMK and VIA keyboards](qmk-via.md) page works with no import.
 
-![The SK620's Device page](../images/settings.png)
+![The SK620's Device tab](../images/settings.png)
 
 ## Firmware updates
 
 When the SK620 is plugged in, OpenPeriph compares the firmware version on the keyboard with the
 newest [qmk-sk620 release](https://github.com/clawntl/qmk-sk620/releases). If a newer one exists,
-OpenPeriph asks whether to update. The keyboard's **Device** page shows the same thing:
-
-- **Update available** with *installed → latest* and **What's new**, and an **Update** button.
-- **Up to date** when there's nothing to do.
+OpenPeriph asks whether to update. The keyboard's **Device** tab shows the same thing: the new version with
+**What is new** and **Update**, or **Up to date**.
 
 Updating takes about 20 seconds. OpenPeriph:
 
@@ -26,8 +24,8 @@ Updating takes about 20 seconds. OpenPeriph:
 Keys you never changed get the new firmware's defaults, so fixes to the default keymap still
 reach you. Don't unplug the keyboard while it updates.
 
-**More options** has **Check again**, **Reinstall**, **Flash a .bin file** (to install a build of
-your own), and a switch to start from the defaults instead of keeping your settings.
+The **Device** tab also has **Check**, a switch to start from the defaults instead of keeping your settings,
+and **Install another one**: a .bin file (a build of your own), or the latest release again.
 
 ## The first flash
 
@@ -38,7 +36,7 @@ After that, every update can be done from OpenPeriph.
 
 ## On Linux
 
-The Arch package's udev rules cover both the keyboard (FEED:0620) and its bootloader
+The udev rules of the Arch and Debian packages cover both the keyboard (FEED:0620) and its bootloader
 (04D9:8010). Otherwise, OpenPeriph asks for access the first time it needs each one. See
 [Linux](../linux.md).
 
