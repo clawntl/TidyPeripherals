@@ -24,11 +24,15 @@ pub struct Settings {
     pub previews: bool,
     /// Behind the panels: "plain" or "picture".
     pub background: String,
+    /// An icon next to the clock, with a menu. On Windows only.
+    pub tray: bool,
+    /// With the icon: closing the window leaves the app running.
+    pub close_to_tray: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { look: Look::System, update_check: true, previews: false, background: "plain".into() }
+        Self { look: Look::System, update_check: true, previews: false, background: "plain".into(), tray: false, close_to_tray: true }
     }
 }
 

@@ -50,6 +50,14 @@ pub struct Snapshot {
     pub firmware: Option<u32>,
 }
 
+impl Snapshot {
+    /// The values of the lights by name, for `showIf`.
+    pub fn named(&self) -> HashMap<String, i64> {
+        let controls = self.menus.iter().flat_map(|m| m.sections.iter()).flat_map(|s| s.controls.iter());
+        controls.map(|c| (c.key.clone(), c.number(self.values.get(&(c.channel, c.id)).map(Vec::as_slice).unwrap_or(&[])))).collect()
+    }
+}
+
 /// A saved copy of a keyboard's settings. The `name`, `vendorProductId`, `layers` and `macros`
 /// fields follow VIA's own "Save" file, so files can go back and forth.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

@@ -878,4 +878,4 @@ impl<N: Fn(Event)> Worker<N> {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

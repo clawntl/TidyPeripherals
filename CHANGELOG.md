@@ -13,6 +13,10 @@ turns that heading into the new version, and the section becomes the release not
   These were tried on simulated monitors only. A setting that is not certain asks to be tried first.
 - **Copy report** and **Watch for changes** on a monitor's Device page help to add what is missing.
 - Linux: monitors need the module `i2c-dev` and a udev rule. The packages bring them, **Allow access** does it otherwise.
+- **Windows:** an optional icon next to the clock. Its menu has every connected device with the options you change
+  often, such as brightness, picture mode, DPI or lighting. The app can keep running there when you close the window,
+  and start with Windows. All of it is off at first, in Settings.
+- **Windows:** starting OpenPeriph while it is running shows its open window.
 - **New look**, shared with our other apps: the devices are at the left, a device's pages are tabs, and there are
   light and dark colours that can follow your desktop. A picture of your own can still be behind the panels; the smoke
   background is gone.

@@ -10,6 +10,8 @@ mod mouse;
 #[path = "app/qmk.rs"]
 mod pages;
 mod shell;
+#[cfg(windows)]
+mod tray;
 
 pub use shell::Restart;
 
@@ -28,6 +30,8 @@ use crate::{ddc, drivers, hid, monitor, qmk, store};
 
 /// How often plugged-in devices are looked for.
 const DETECT_EVERY: Duration = Duration::from_millis(1500);
+/// The same while the window is away and only the icon next to the clock is there.
+const DETECT_AWAY: Duration = Duration::from_secs(6);
 
 /// What the window shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -143,6 +147,10 @@ pub struct App {
     updates: Updates,
     look_for_updates: bool,
     restart: Restart,
+    #[cfg(windows)]
+    tray: tray::State,
+    /// Whether the app starts with Windows, and when that was looked up.
+    starts: Option<(Instant, bool)>,
     view: View,
     section: shell::Section,
     devices: Vec<DeviceEntry>,
@@ -181,7 +189,10 @@ pub struct App {
 
 impl App {
     /// `args` can name a page for a picture: see `HELP` in `main.rs`.
-    pub fn new(ctx: &egui::Context, args: &[String], live: bool, restart: Restart) -> Self {
+    /// `hidden`: it starts without its window, next to the clock.
+    pub fn new(ctx: &egui::Context, args: &[String], live: bool, hidden: bool, restart: Restart) -> Self {
+        #[cfg(not(windows))]
+        let _ = hidden;
         let flag = |name: &str| args.iter().any(|a| a == name);
         let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(|v| v.to_ascii_lowercase());
         let mut settings = settings::open();
@@ -252,6 +263,9 @@ impl App {
             updates: shell::updates(),
             look_for_updates: live && !flag("--no-update-check"),
             restart,
+            #[cfg(windows)]
+            tray: tray::State::new(hidden),
+            starts: None,
             view,
             section: if page == "app-update" { shell::Section::Updates } else { shell::Section::General },
             devices,
@@ -429,7 +443,8 @@ impl App {
 
         // every 1.5 s: a keyboard that's plugged in shows up quickly (looking is cheap now that
         // device names are remembered)
-        let due = self.last_detect.is_none_or(|t| t.elapsed() > DETECT_EVERY);
+        let every = if self.away() { DETECT_AWAY } else { DETECT_EVERY };
+        let due = self.last_detect.is_none_or(|t| t.elapsed() > every);
         if due && !self.detecting && !self.busy {
             self.detecting = true;
             self.last_detect = Some(Instant::now());
@@ -469,29 +484,46 @@ impl App {
         ctx.request_repaint_after(DETECT_EVERY);
     }
 
+    /// Whether the window was put away, and only the icon next to the clock is there.
+    fn away(&self) -> bool {
+        #[cfg(windows)]
+        return self.tray.away;
+        #[cfg(not(windows))]
+        false
+    }
+
     fn set_status(&mut self, s: String, ok: bool) {
         self.status = s;
         self.status_ok = ok;
     }
 
     fn save(&self) {
-        let d = &self.devices[self.selected];
+        self.save_device(self.selected);
+    }
+
+    fn save_device(&self, i: usize) {
+        let d = &self.devices[i];
         let saved = store::Saved { keys: d.keys.clone(), lighting: Some(d.lighting.clone()), mouse: d.mouse.clone() };
         if self.live {
             let _ = store::save(&d.driver.info().id, &saved);
         }
     }
 
+    /// Sends what was changed on the device's pages.
     fn apply(&mut self, ctx: &egui::Context) {
+        self.send_settings(self.selected, true, true, true, ctx);
+    }
+
+    /// Sends the changed ones of these to a device.
+    fn send_settings(&mut self, i: usize, keys: bool, lighting: bool, mouse: bool, ctx: &egui::Context) {
         // never in a picture: the devices are real ones
         if !self.live {
             return;
         }
-        let i = self.selected;
         let d = &self.devices[i];
-        let keys = d.keys_dirty.then(|| d.keys.clone());
-        let lighting = d.lighting_dirty.then(|| d.lighting.clone());
-        let mouse = if d.mouse_dirty { d.mouse.clone() } else { None };
+        let keys = (keys && d.keys_dirty).then(|| d.keys.clone());
+        let lighting = (lighting && d.lighting_dirty).then(|| d.lighting.clone());
+        let mouse = if mouse && d.mouse_dirty { d.mouse.clone() } else { None };
         if keys.is_none() && lighting.is_none() && mouse.is_none() {
             return;
         }
@@ -576,9 +608,15 @@ impl App {
 }
 
 impl eframe::App for App {
+    /// Also while the window is away.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.poll(ctx);
+        #[cfg(windows)]
+        self.tray(ctx);
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        self.poll(&ctx);
         // A device that was unplugged: back to the list of them.
         // (not one in the middle of a firmware update: it drops off USB into its update mode)
         let d = self.device();

@@ -1,7 +1,5 @@
 //! Lighting: the effects at the left, and the chosen one's settings next to the keyboard in its light.
 
-use std::collections::HashMap;
-
 use eframe::egui::{self, pos2, vec2, Color32, Pos2, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
 use tidy_ui::{size, Button, Choice, Row, Theme};
 
@@ -236,13 +234,7 @@ impl App {
         };
         let Some(snap) = q.snap.as_mut() else { return };
         let menus = snap.menus.clone();
-        // values by name, for showIf
-        let named: HashMap<String, i64> = menus
-            .iter()
-            .flat_map(|m| m.sections.iter())
-            .flat_map(|s| s.controls.iter())
-            .map(|c| (c.key.clone(), c.number(snap.values.get(&(c.channel, c.id)).map(Vec::as_slice).unwrap_or(&[]))))
-            .collect();
+        let named = snap.named();
         let Some(section) = menus.iter().flat_map(|m| m.sections.iter()).nth(q.section) else { return };
         let shown = |c: &Control| c.show_if.as_ref().is_none_or(|e| menus::show_if(e, &named));
         let bytes = |c: &Control| snap.values.get(&(c.channel, c.id)).cloned().unwrap_or_else(|| vec![0; c.len()]);

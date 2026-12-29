@@ -9,6 +9,8 @@ mod device;
 mod motion;
 mod overlays;
 mod picture;
+#[cfg(windows)]
+mod quick;
 mod setup;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -191,6 +193,12 @@ impl MonitorState {
         } else {
             8
         }
+    }
+
+    /// It has not been read yet.
+    #[cfg(windows)]
+    pub(super) fn snap_is_missing(&self) -> bool {
+        self.snap.is_none()
     }
 
     fn feature(&self, id: &str) -> Option<&'static Feature> {

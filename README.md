@@ -16,6 +16,7 @@ works offline, and nothing has to keep running in the background afterwards.
   modes, colour, blur reduction, overlays, and care for OLED panels.
 - **Firmware updates** for keyboards that support them, keeping your settings.
 - **Backups** of a keyboard's keymap, macros and lighting.
+- **An icon next to the clock** on Windows, if you want one, with every connected device and its main options.
 - **Updates itself** from GitHub releases.
 
 Plug a device in and it shows up at the left and on the **Devices** page. Devices that aren't plugged in

@@ -16,6 +16,7 @@ target\release\openperiph.exe      # Windows
 
 Options:
 
+- `--tray` starts without the window if the icon next to the clock is switched on. **Start with Windows** uses it.
 - `--demo` adds a simulated SK620 and two simulated monitors, so you can try their pages without them.
 - `--look light|dark` for this run only, `--no-update-check`.
 - `--screenshot <file.png> --page <page>` draws the window, saves a picture and exits. Pages: `home`,
@@ -42,7 +43,7 @@ The installer and the packages are made by tidy-kit's `tidy-pack` from `tidy.tom
 | Path | What |
 | --- | --- |
 | `src/app.rs` | The window's state, looking for devices, what comes back from them |
-| `src/app/` | The pages: `shell.rs` (list at the left, status bar, Settings), `home.rs` (devices, and the frame of a device's page), `keys.rs`, `lighting.rs`, `mouse.rs`, `macros.rs`, `device.rs` (Device tab and questions), `qmk.rs` (connection, firmware and backups of QMK keyboards), `display.rs` and `display/` (monitors) |
+| `src/app/` | The pages: `shell.rs` (list at the left, status bar, Settings), `home.rs` (devices, and the frame of a device's page), `keys.rs`, `lighting.rs`, `mouse.rs`, `macros.rs`, `device.rs` (Device tab and questions), `qmk.rs` (connection, firmware and backups of QMK keyboards), `display.rs` and `display/` (monitors), `tray.rs` (the icon next to the clock and its menu; what a monitor has there is in `display/quick.rs`) |
 | `src/art.rs`, `src/backdrop.rs` | Drawings of devices and the colours of their lights, those of monitors in `src/art/monitor.rs`; the background |
 | `src/look.rs` | Small controls tidy-ui does not have, drawn with its theme |
 | `src/settings.rs`, `src/store.rs` | The app's settings; what is kept for each device |
@@ -59,7 +60,7 @@ The installer and the packages are made by tidy-kit's `tidy-pack` from `tidy.tom
 
 [tidy-kit](https://github.com/clawntl/tidy-kit) is shared by all our apps, so that they look and work alike:
 `tidy-ui` has the theme and the controls, `tidy-app` the window and the pictures, `tidy-store` the
-settings file, `tidy-update-ui` the updates. No colours, fonts or sizes in the pages: a test in `main.rs`
+settings file, `tidy-tray` the icon next to the clock, `tidy-update-ui` the updates. No colours, fonts or sizes in the pages: a test in `main.rs`
 checks it. `cargo update -p tidy-ui` takes the newest kit from its `main`.
 
 What is sunk holds a value or a choice, what is raised is there to press. Blue is for the chosen one and the

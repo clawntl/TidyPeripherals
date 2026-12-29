@@ -186,12 +186,47 @@ impl App {
                 }
             });
         });
+        if cfg!(windows) {
+            tidy_ui::card(ui, Some("Windows"), |ui| self.with_windows(ui));
+        }
         tidy_ui::card(ui, Some("About"), |ui| {
             tidy_ui::row(ui, "OpenPeriph", concat!("Version ", env!("CARGO_PKG_VERSION"), ", AGPL-3.0"), |ui| {
                 if tidy_ui::button(ui, "View on GitHub", Button::Normal).clicked() {
                     self.browse(PAGE);
                 }
             });
+        });
+    }
+
+    fn with_windows(&mut self, ui: &mut Ui) {
+        let name = "Icon next to the clock";
+        tidy_ui::row(ui, name, "Its menu has every connected device with its main options", |ui| tidy_ui::switch(ui, name, &mut self.settings.value.tray));
+        tidy_ui::rule(ui);
+        let name = "Keep running when the window is closed";
+        let tray = self.settings.value.tray;
+        tidy_ui::row(ui, name, if tray { "Quit is in the icon's menu" } else { "Needs the icon next to the clock" }, |ui| {
+            // off is what it does without the icon
+            let mut on = tray && self.settings.value.close_to_tray;
+            if ui.add_enabled_ui(tray, |ui| tidy_ui::switch(ui, name, &mut on)).inner.changed() {
+                self.settings.value.close_to_tray = on;
+            }
+        });
+        tidy_ui::rule(ui);
+        let name = "Start with Windows";
+        tidy_ui::row(ui, name, if tray { "Without its window, only the icon" } else { "Opens the window when you sign in" }, |ui| {
+            // it can be changed in Windows' own settings too
+            let known = self.starts.filter(|(at, _)| at.elapsed().as_secs() < 2).map(|(_, on)| on);
+            let mut on = known.unwrap_or_else(|| tidy_app::startup::is_on("OpenPeriph"));
+            if tidy_ui::switch(ui, name, &mut on).changed() && self.live {
+                if let Err(e) = tidy_app::startup::set("OpenPeriph", crate::TRAY, on) {
+                    self.set_status(format!("The start with Windows is not changed: {e}"), false);
+                    on = tidy_app::startup::is_on("OpenPeriph");
+                }
+                self.starts = None;
+            }
+            if self.starts.is_none() || known.is_none() {
+                self.starts = Some((std::time::Instant::now(), on));
+            }
         });
     }
 
@@ -262,6 +297,10 @@ impl App {
         if asked == Asked::Restart {
             let updates = std::mem::replace(&mut self.updates, updates());
             *self.restart.borrow_mut() = Some(updates);
+        }
+        #[cfg(windows)]
+        {
+            self.tray.leaving = true;
         }
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
     }

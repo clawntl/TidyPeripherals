@@ -27,7 +27,10 @@ use std::time::Duration;
 /// The smallest window everything fits in.
 const SMALLEST: [f32; 2] = [1040.0, 680.0];
 
-const HELP: &str = "openperiph [--demo] [--look light|dark] [--small] [--no-update-check] [--find TEXT] [--monitor MODEL] [--page home|keys|lighting|colour|macros|settings|mouse|mouse-device|monitor|monitor-colour|monitor-motion|monitor-elmb|monitor-sync|monitor-overlays|monitor-care|monitor-windows|monitor-setup|monitor-device|monitor-hdr|monitor-silent|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
+/// Starts next to the clock, without the window, if the icon is switched on. For the start with Windows.
+pub const TRAY: &str = "--tray";
+
+const HELP: &str = "openperiph [--tray] [--demo] [--look light|dark] [--small] [--no-update-check] [--find TEXT] [--monitor MODEL] [--page home|keys|lighting|colour|macros|settings|mouse|mouse-device|monitor|monitor-colour|monitor-motion|monitor-elmb|monitor-sync|monitor-overlays|monitor-care|monitor-windows|monitor-setup|monitor-device|monitor-hdr|monitor-silent|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
 
 fn main() -> eframe::Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -43,18 +46,25 @@ fn main() -> eframe::Result<()> {
         }
     }
     let live = shot.is_none();
+    // for a check, a second one may be open
+    let ordinary = args.iter().all(|a| a == TRAY);
+    let hidden = live && args.iter().any(|a| a == TRAY) && settings::open().value.tray;
     let small = args.iter().any(|a| a == "--small");
     let restart = app::Restart::default();
     let left = restart.clone();
-    let result = tidy_app::Start::new("OpenPeriph", "openperiph")
+    let mut start = tidy_app::Start::new("OpenPeriph", "openperiph")
         .size(if small { SMALLEST } else { [1240.0, 800.0] }, SMALLEST)
         .icon(include_bytes!("../assets/icons/openperiph.png"))
         .running("OpenPeriph.Running")
-        .shot(shot)
-        .run(move |cc| {
-            tidy_ui::theme::install(&cc.egui_ctx);
-            Box::new(app::App::new(&cc.egui_ctx, &args, live, left))
-        });
+        .hidden(hidden)
+        .shot(shot);
+    if ordinary {
+        start = start.one_window();
+    }
+    let result = start.run(move |cc| {
+        tidy_ui::theme::install(&cc.egui_ctx);
+        Box::new(app::App::new(&cc.egui_ctx, &args, live, hidden, left))
+    });
     // Only now, with the old window closed.
     if let Some(updates) = restart.take() {
         if let Err(e) = updates.restart() {
@@ -81,6 +91,7 @@ mod tests {
             ("app/display/motion.rs", include_str!("app/display/motion.rs")),
             ("app/display/overlays.rs", include_str!("app/display/overlays.rs")),
             ("app/display/picture.rs", include_str!("app/display/picture.rs")),
+            ("app/display/quick.rs", include_str!("app/display/quick.rs")),
             ("app/display/setup.rs", include_str!("app/display/setup.rs")),
             ("app/home.rs", include_str!("app/home.rs")),
             ("app/keys.rs", include_str!("app/keys.rs")),
@@ -89,6 +100,7 @@ mod tests {
             ("app/mouse.rs", include_str!("app/mouse.rs")),
             ("app/qmk.rs", include_str!("app/qmk.rs")),
             ("app/shell.rs", include_str!("app/shell.rs")),
+            ("app/tray.rs", include_str!("app/tray.rs")),
         ];
         for (file, code) in files {
             for own in ["from_rgb(", "Color32::WHITE", "FontId", "Visuals", "set_visuals", "RichText"] {
