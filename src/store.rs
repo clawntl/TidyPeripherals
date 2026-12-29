@@ -113,7 +113,8 @@ pub fn remove_picture(name: &str) {
     }
 }
 
-/// What is remembered about monitors. Their settings are not: a monitor keeps those itself.
+/// What is remembered about monitors. Their settings are not, as a monitor keeps those itself, except for the colour
+/// space: it has to be sent along with the picture mode.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Monitors {
     /// The capabilities string by model, serial number and firmware: it is the slowest thing to read, and the
@@ -126,6 +127,9 @@ pub struct Monitors {
     /// By device: the last clarity level of ELMB.
     #[serde(default)]
     pub clarity: BTreeMap<String, u16>,
+    /// By device: the colour space last seen in each picture mode.
+    #[serde(default)]
+    pub spaces: BTreeMap<String, BTreeMap<u16, u16>>,
 }
 
 /// Several monitors have a thread each.

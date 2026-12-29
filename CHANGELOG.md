@@ -8,7 +8,10 @@ turns that heading into the new version, and the section becomes the release not
 - The menu of the icon next to the clock has many more settings of a monitor, and some more of a mouse. Its **tiles**
   are on pages that go sideways: turn the wheel, pull them, or click the dots.
 - The pen in that menu arranges the tiles: drag them to where you want them, take some away, add others. Each device
-  keeps its own.
+    keeps its own.
+- Fixed: going to another picture mode of an ASUS gaming monitor and back changed the colour space, such as from sRGB
+  to wide. Each mode has its own again.
+
 
 ## v0.7.0 (2026-12-29)
 

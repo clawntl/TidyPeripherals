@@ -364,6 +364,9 @@ overdrive, blue light, ASCR, HDR mode and sniper; ELMB Sync needs VRR on and loc
 - HLG presets on ProArt (11FF, 12FF): first the preset with a low byte of 00, 100 ms later the full value.
 - sRGB on gaming monitors that list `DC` A: write A instead of 3. When the app keeps the brightness over the change, it
   waits 100 ms before and after.
+- `DC` on gaming monitors: each GameVisual mode has its own colour space (Own: the owner's sRGB in User was wide after
+  another mode and back, with the last mode's high byte sent along). So the high byte to send is the one last seen in
+  the mode that is chosen, and it is read again afterwards.
 - Mode reset: 250 ms, then all settings of the mode are read again.
 - HDR switched on or off in Windows: 1.5 s before the first reading, repeated up to 3 times until the preset is an HDR
   one.

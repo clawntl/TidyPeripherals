@@ -320,6 +320,10 @@ struct Worker<N: Fn(Event)> {
     baseline: Option<BTreeMap<u8, Vcp>>,
     /// The last level of ELMB that was on.
     clarity: Option<u16>,
+    /// The colour space last seen in each picture mode.
+    spaces: BTreeMap<u16, u16>,
+    /// The picture mode is changing: what is read now may not be its own colour space yet.
+    moving: bool,
     /// The setting that is being tried, and the value it had.
     trial: Option<(&'static str, u16)>,
     /// When the panel started to clean its pixels.
@@ -343,6 +347,8 @@ impl<N: Fn(Event)> Worker<N> {
             silent: 0,
             baseline: None,
             clarity: None,
+            spaces: BTreeMap::new(),
+            moving: false,
             trial: None,
             cleaning: None,
             left: false,
@@ -546,8 +552,41 @@ impl<N: Fn(Event)> Worker<N> {
                 let level = seen.value("elmb").filter(|v| *v > 0);
                 self.keep_clarity(level);
             }
+            self.keep_space(code);
         }
         (self.notify)(Event::Read(code, reading));
+    }
+
+    /// The colour space, if it is in one code with the picture mode `mode`.
+    fn space_beside(&self, mode: &Feature) -> Option<&'static Feature> {
+        self.feature("space").filter(|s| mode.id == "mode" && s.code == mode.code)
+    }
+
+    /// Remembers the colour space of this picture mode, to send it along on the way back to the mode.
+    fn keep_space(&mut self, code: u8) {
+        let Some(seen) = self.seen.as_ref().filter(|s| !self.moving && !s.hdr_on()) else { return };
+        let Some(space) = seen.model.feature("mode").filter(|m| m.code == code).and_then(|m| self.space_beside(m)) else { return };
+        let (Some(mode), Some(now)) = (seen.value("mode"), seen.value("space")) else { return };
+        if !space.allows(&seen.model.caps, seen.vcp(code), now) || self.spaces.insert(mode, now) == Some(now) || !self.start.remember {
+            return;
+        }
+        let key = self.start.edid.key();
+        store::remember_monitor(|m| {
+            m.spaces.entry(key).or_default().insert(mode, now);
+        });
+    }
+
+    /// Whether the monitor came to a picture mode with another colour space than the mode had. Sets it again, once.
+    fn same_space(&mut self, mode: &'static Feature, value: u16, space: &'static Feature, wanted: u16) -> Result<(), Trouble> {
+        let now = self.get(mode.code)?;
+        self.put(mode.code, Reading::Got(now));
+        let locked = self.seen.as_ref().is_none_or(|s| s.lock(space).is_some());
+        if mode.part_of(now.current) == value && space.part_of(now.current) != wanted && !locked {
+            let whole = space.whole(wanted, now.current);
+            self.call(|l| l.set(space.code, whole))?;
+            self.start.clock.wait(Duration::from_millis(space.after_ms.into()));
+        }
+        Ok(())
     }
 
     /// Remembers the level of ELMB, to go back to when it is switched on again.
@@ -582,7 +621,9 @@ impl<N: Fn(Event)> Worker<N> {
         let table = if is_asus { self.get_unlisted(asus::TABLE) } else { None };
         let caps = self.capabilities(firmware)?;
         if self.start.remember {
-            self.clarity = store::monitors().clarity.get(&self.start.edid.key()).copied();
+            let (all, key) = (store::monitors(), self.start.edid.key());
+            self.clarity = all.clarity.get(&key).copied();
+            self.spaces = all.spaces.get(&key).cloned().unwrap_or_default();
         }
         let model = Arc::new(Model::new(&self.start.edid, caps, firmware, table));
         let mut seen = Snapshot::new(model.clone());
@@ -727,8 +768,18 @@ impl<N: Fn(Event)> Worker<N> {
             self.call(|l| l.set(f.code, whole)).map_err(|e| format!("It could not be changed: {e}."))?;
             self.start.clock.wait(Duration::from_millis(wait));
         }
+        // each picture mode has its own colour space, and the one of the last mode would replace it
+        let space = self.space_beside(f).and_then(|s| Some((s, *self.spaces.get(&value)?)));
+        let now = space.map_or(now, |(s, own)| s.whole(own, now));
         let whole = f.whole(value, now);
         self.call(|l| l.set(f.code, whole)).map_err(|e| format!("It could not be changed: {e}."))?;
+        if f.id == "reset" {
+            self.spaces.clear();
+            if self.start.remember {
+                store::remember_monitor(|m| _ = m.spaces.remove(&self.start.edid.key()));
+            }
+        }
+        self.moving = space.is_some();
         if f.id == "clean" {
             self.cleaning = Some(self.start.clock.now());
         }
@@ -737,7 +788,16 @@ impl<N: Fn(Event)> Worker<N> {
             Settle::Quick => self.check(f, value),
             Settle::Mode => self.check_mode(f, value),
         };
-        self.after(f);
+        let mut wait = Duration::from_millis(f.after_ms.into());
+        if let (Some((space, own)), true, false) = (space, result.is_ok(), self.outdated(f)) {
+            self.start.clock.wait(std::mem::take(&mut wait));
+            // if it cannot be read, that shows below
+            let _ = self.same_space(f, value, space, own);
+        }
+        if std::mem::take(&mut self.moving) {
+            self.read(f.code);
+        }
+        self.after(f, wait);
         result
     }
 
@@ -803,14 +863,14 @@ impl<N: Fn(Event)> Worker<N> {
     }
 
     /// Reads again what may have changed along.
-    fn after(&mut self, f: &Feature) {
+    fn after(&mut self, f: &Feature, wait: Duration) {
         let Some(seen) = self.seen.as_ref() else { return };
         let codes = match f.after {
             After::Nothing => return,
             After::Codes(list) => list.iter().copied().filter(|c| seen.model.features.iter().any(|f| f.code == *c)).collect(),
             After::Everything => seen.codes(),
         };
-        self.start.clock.wait(Duration::from_millis(f.after_ms.into()));
+        self.start.clock.wait(wait);
         self.take(Job::Refresh(codes));
     }
 

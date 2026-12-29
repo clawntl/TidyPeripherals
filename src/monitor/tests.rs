@@ -150,8 +150,35 @@ fn two_settings_of_one_code_do_not_undo_each_other() {
     assert_eq!(b.fake.lock().unwrap().get(0xFD).current, 2);
     // changed with the monitor's own buttons meanwhile: that is kept too
     b.fake.lock().unwrap().put(0xDC, 0x0104, 0x0209);
-    assert_eq!(b.set("mode", 7), Ok(()));
-    assert_eq!(b.fake.lock().unwrap().get(0xDC).current, 0x0107);
+    assert_eq!(b.set("vrr", 1), Ok(()));
+    b.fake.lock().unwrap().put(0xDC, 0x0107, 0x0209);
+    assert_eq!(b.set("space", 2), Ok(()));
+    assert_eq!(b.fake.lock().unwrap().get(0xDC).current, 0x0207);
+}
+
+#[test]
+fn a_picture_mode_gets_its_own_colour_space_back() {
+    // FPS is always wide. User was sRGB, and is so again
+    let mut b = Bench::tricky(Fake::xg27acsr());
+    b.fake.lock().unwrap().wide = vec![7];
+    assert_eq!((b.set("space", 1), b.set("mode", 7), b.seen().value("space")), (Ok(()), Ok(()), Some(0)));
+    assert_eq!((b.set("mode", 4), b.seen().value("space")), (Ok(()), Some(1)));
+    // chosen with the monitor's own buttons meanwhile
+    b.fake.lock().unwrap().put(0xDC, 0x0204, 0x0209);
+    assert_eq!((b.set("mode", 7), b.set("mode", 4), b.seen().value("space")), (Ok(()), Ok(()), Some(2)));
+    // one that comes back wide all the same is set once more
+    let mut b = Bench::tricky(Fake::xg27acsr());
+    b.fake.lock().unwrap().widens = true;
+    assert_eq!((b.set("space", 1), b.set("mode", 7)), (Ok(()), Ok(())));
+    b.writes();
+    assert_eq!((b.set("mode", 4), b.seen().value("space")), (Ok(()), Some(1)));
+    assert_eq!(b.writes(), [(0xDC, 0x0104), (0xDC, 0x0104)]);
+    // two modes in a row, and one that was not seen yet
+    b.run([set("mode", 7), set("mode", 4)]);
+    assert_eq!(b.seen().value("space"), Some(1));
+    // wide on purpose stays wide
+    assert_eq!((b.set("space", 0), b.set("mode", 7), b.set("mode", 4)), (Ok(()), Ok(()), Ok(())));
+    assert_eq!(b.seen().value("space"), Some(0));
 }
 
 #[test]

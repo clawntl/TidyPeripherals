@@ -41,6 +41,10 @@ pub struct Fake {
     /// The parts of codes that hold several settings. A change may touch one of them at a time.
     pub parts: Vec<(u8, u16)>,
     pub writes: Vec<(u8, u16)>,
+    /// Picture modes that are always wide.
+    pub wide: Vec<u16>,
+    /// Every change of the picture mode ends in wide, whatever was sent along.
+    pub widens: bool,
     /// The refresh rate is too low for ELMB.
     pub slow: bool,
     /// What should never have been sent.
@@ -80,6 +84,8 @@ impl Fake {
             echoes: false,
             said: Vcp::default(),
             stubborn: Vec::new(),
+            wide: Vec::new(),
+            widens: false,
             parts: Vec::new(),
             writes: Vec::new(),
             slow: false,
@@ -158,7 +164,9 @@ impl Fake {
             changed &= !asus::extras::CLEAN;
         }
         let parts: Vec<u16> = self.parts.iter().filter(|(c, _)| *c == code).map(|(_, m)| *m).collect();
-        if !parts.is_empty() && !parts.iter().any(|m| changed & !m == 0) {
+        // a picture mode comes with its own colour space
+        let mode = code == 0xDC && changed & 0xFF != 0;
+        if !parts.is_empty() && !mode && !parts.iter().any(|m| changed & !m == 0) {
             self.faults.push(format!("{code:02X}: {:04X} became {value:04X}, more than one setting", old.current));
         }
         if self.stubborn.contains(&code) {
@@ -193,7 +201,8 @@ impl Fake {
                         }
                     }
                 }
-                self.current(code, value);
+                let wide = self.wide.contains(&to) || (self.widens && from != to);
+                self.current(code, if wide { to } else { value });
             }
             0xFD if self.table == Some(Table::Newer) && changed & 1 != 0 => {
                 // not while ELMB is on
