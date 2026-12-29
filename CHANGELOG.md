@@ -5,6 +5,11 @@ turns that heading into the new version, and the section becomes the release not
 
 ## Unreleased
 
+- The menu of the icon next to the clock has many more settings of a monitor, and some more of a mouse. Its **tiles**
+  are on pages that go sideways: turn the wheel, pull them, or click the dots.
+- The pen in that menu arranges the tiles: drag them to where you want them, take some away, add others. Each device
+  keeps its own.
+
 ## v0.7.0 (2026-12-29)
 
 - New: **monitors.** Brightness, contrast, colour, input, volume and more on any monitor with DDC/CI, through the video

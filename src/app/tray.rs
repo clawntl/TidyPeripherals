@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Layout, ThemePreference, Ui};
 use tidy_tray::Panel;
-use tidy_ui::{Glyph, More, Pressed, Row, Status, Tile};
+use tidy_ui::{Edit, Glyph, More, Pressed, Row, Status, Tile};
 
 use super::{App, DeviceEntry, View};
 use crate::device::DeviceKind;
@@ -35,6 +35,30 @@ pub enum Id {
     Polling,
     MotionSync,
     Competitive,
+    Ripple,
+    AngleSnap,
+    LiftOff,
+    Sleep,
+}
+
+impl Id {
+    /// Its name in the settings file.
+    fn key(self) -> String {
+        match self {
+            Id::Monitor(id) => id.into(),
+            Id::Value(channel, id) => format!("{channel}.{id}"),
+            Id::Effect => "effect".into(),
+            Id::Brightness => "brightness".into(),
+            Id::Dpi => "dpi".into(),
+            Id::Polling => "polling".into(),
+            Id::MotionSync => "motion-sync".into(),
+            Id::Competitive => "competitive".into(),
+            Id::Ripple => "ripple".into(),
+            Id::AngleSnap => "angle-snap".into(),
+            Id::LiftOff => "lift-off".into(),
+            Id::Sleep => "sleep".into(),
+        }
+    }
 }
 
 /// Shown as a tile. With two options of which one is off, it is a switch.
@@ -47,15 +71,27 @@ pub struct Item {
     pub glyph: Glyph,
     pub now: i64,
     pub options: Vec<(i64, String)>,
+    /// In place of the options, a slider: up to this, in these steps, and shown so many times as large.
+    pub slide: Option<(i64, i64, i64)>,
     pub off: Option<i64>,
     /// Another setting is in the way.
     pub locked: bool,
+    /// It is there before the tiles are arranged.
+    pub first: bool,
 }
 
 impl Item {
+    fn takes(&self, value: i64) -> bool {
+        self.options.iter().any(|(v, _)| *v == value) || self.slide.is_some_and(|(top, _, _)| (0..=top).contains(&value))
+    }
+
+    fn later(self) -> Item {
+        Item { first: false, ..self }
+    }
+
     fn switch(id: Id, label: &str, glyph: Glyph, on: bool) -> Item {
         let options = vec![(0, "Off".into()), (1, "On".into())];
-        Item { id, label: label.into(), shown: label.into(), glyph, now: on.into(), options, off: Some(0), locked: false }
+        Item { id, label: label.into(), shown: label.into(), glyph, now: on.into(), options, slide: None, off: Some(0), locked: false, first: true }
     }
 }
 
@@ -81,8 +117,21 @@ pub struct Device {
     pub state: (Status, String),
     /// Why there is nothing to change, if so.
     pub empty: &'static str,
+    /// All that can be tiles.
     pub items: Vec<Item>,
     pub levels: Vec<Level>,
+    /// The chosen tiles, by [`Id::key`], if they were arranged.
+    pub layout: Option<Vec<String>>,
+}
+
+impl Device {
+    /// The tiles that are shown, in their order.
+    fn tiles(&self) -> Vec<&Item> {
+        match &self.layout {
+            Some(keys) => keys.iter().filter_map(|k| self.items.iter().find(|i| i.id.key() == *k)).collect(),
+            None => self.items.iter().filter(|i| i.first).collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -91,7 +140,7 @@ pub struct Shown {
     pub devices: Vec<Device>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Ask {
     /// The menu was opened.
     Opened,
@@ -99,6 +148,8 @@ pub enum Ask {
     Settings(Option<usize>),
     Quit,
     Set(usize, Id, i64),
+    /// The tiles were arranged, or are to be as at first.
+    Arrange(usize, Option<Vec<String>>),
 }
 
 /// What is in the menu, and what it remembers.
@@ -107,6 +158,10 @@ pub struct Content {
     /// Its number and name: the numbers can change when devices come and go.
     device: Option<(usize, String)>,
     choosing: Option<Id>,
+    /// The tiles are being arranged.
+    editing: bool,
+    arranged: Option<(usize, Option<Vec<String>>, Instant)>,
+
     /// The list was only just opened.
     fresh: bool,
     own: BTreeMap<(usize, Id), (i64, Instant)>,
@@ -117,7 +172,7 @@ pub struct Content {
 impl Content {
     pub fn show(&mut self, ui: &mut Ui, panel: &mut Panel, shown: &Shown, ask: &mut dyn FnMut(Ask)) {
         if panel.opened() {
-            self.choosing = None;
+            (self.choosing, self.editing, self.arranged) = (None, false, None);
             self.own.clear();
             ask(Ask::Opened);
         }
@@ -135,9 +190,11 @@ impl Content {
         });
         let choice = device.as_ref().and_then(|d| d.items.iter().find(|i| Some(i.id) == self.choosing));
         match (&device, choice) {
+            (Some(d), _) if self.editing && !d.items.is_empty() => self.edit(ui, d, ask),
+
             (Some(d), Some(item)) => self.choices(ui, d, item, ask),
             (Some(d), None) => {
-                self.choosing = None;
+                (self.choosing, self.editing) = (None, false);
                 self.devices(ui, shown, chosen);
                 ui.add_space(8.0);
                 self.options(ui, d, ask);
@@ -157,10 +214,14 @@ impl Content {
                 let settings = device.as_ref().map_or("Open OpenPeriph".into(), |d| format!("Settings of {}", d.name));
                 let buttons = [("Quit OpenPeriph", Glyph::Power, Ask::Quit), (&settings, Glyph::Gear, Ask::Settings(device.as_ref().map(|d| d.index)))];
                 for (name, glyph, what) in buttons {
-                    if tidy_ui::tool(ui, glyph, name).clicked() {
+                    if tidy_ui::tool(ui, glyph, name).on_hover_text(name).clicked() {
                         ask(what);
                         panel.close();
                     }
+                }
+                let can = !self.editing && choice.is_none() && device.as_ref().is_some_and(|d| !d.items.is_empty());
+                if can && tidy_ui::tool(ui, Glyph::Pen, "Arrange the tiles").on_hover_text("Arrange the tiles").clicked() {
+                    self.editing = true;
                 }
             });
         });
@@ -170,6 +231,9 @@ impl Content {
 
     /// Puts in what was just chosen.
     fn newest(&self, d: &mut Device) {
+        if let Some((_, layout, _)) = self.arranged.as_ref().filter(|a| a.0 == d.index && a.2.elapsed() < OWN) {
+            d.layout = layout.clone();
+        }
         let own = |id: Id| self.own.get(&(d.index, id)).map(|(v, _)| *v);
         for i in &mut d.items {
             i.now = own(i.id).unwrap_or(i.now);
@@ -201,6 +265,10 @@ impl Content {
             tidy_ui::note(ui, d.empty);
             return;
         }
+        let shown = d.tiles();
+        if shown.is_empty() {
+            tidy_ui::note(ui, "No tiles. The pen below adds some.");
+        }
         let tile = |i: &'_ Item| -> More {
             match (i.off, i.options.len()) {
                 (Some(_), 2) => More::None,
@@ -208,15 +276,14 @@ impl Content {
                 _ => More::Whole,
             }
         };
-        let tiles: Vec<Tile> = d
-            .items
+        let tiles: Vec<Tile> = shown
             .iter()
             .map(|i| Tile { name: &i.shown, label: &i.label, icon: Some(i.glyph.into()), on: i.off.is_some_and(|off| i.now != off), more: tile(i), disabled: i.locked })
             .collect();
         // each device has its own pages of tiles
         match tidy_ui::tiles(ui, &format!("options {}", d.index), &tiles) {
-            Some(Pressed::Tile(at)) => self.flip(d, &d.items[at], ask),
-            Some(Pressed::More(at)) => (self.choosing, self.fresh) = (Some(d.items[at].id), true),
+            Some(Pressed::Tile(at)) => self.flip(d, shown[at], ask),
+            Some(Pressed::More(at)) => (self.choosing, self.fresh) = (Some(shown[at].id), true),
             None => {}
         }
         for l in &d.levels {
@@ -232,7 +299,8 @@ impl Content {
             self.before.insert(key, i.now);
             self.set(d, i.id, off, ask);
         } else {
-            let there = |v: &i64| i.options.iter().any(|(o, _)| o == v);
+            let there = |v: &i64| i.takes(*v);
+
             let first = i.options.iter().map(|(v, _)| *v).find(|v| *v != off);
             if let Some(v) = self.before.get(&key).copied().filter(there).or(first) {
                 self.set(d, i.id, v, ask);
@@ -262,6 +330,22 @@ impl Content {
             self.choosing = None;
         }
         ui.add_space(4.0);
+        if let Some((top, step, times)) = i.slide {
+            let mut value = (i.now * times) as f32;
+            ui.horizontal(|ui| {
+                ui.add_space(4.0);
+                let width = ui.available_width() - 48.0;
+                ui.scope(|ui| {
+                    ui.set_max_width(width);
+                    if tidy_ui::amount(ui, &i.label, &mut value, 0.0..=(top * times) as f32, (step * times) as f32).changed() {
+                        self.set(d, i.id, value.round() as i64 / times, ask);
+                    }
+                });
+                tidy_ui::title(ui, &format!("{}", value.round()));
+            });
+            ui.add_space(4.0);
+            return;
+        }
         tidy_ui::groove(ui, |ui| {
             egui::ScrollArea::vertical().max_height(8.0 * tidy_ui::size::ROW).show(ui, |ui| {
                 for (value, name) in &i.options {
@@ -277,6 +361,66 @@ impl Content {
                 self.fresh = false;
             });
         });
+    }
+}
+
+impl Content {
+    /// Where tiles are moved, removed and added.
+    fn edit(&mut self, ui: &mut Ui, d: &Device, ask: &mut dyn FnMut(Ask)) {
+        let mut new = None;
+        ui.horizontal(|ui| {
+            if tidy_ui::back(ui, &format!("Tiles of {}", d.name)) {
+                self.editing = false;
+            }
+            if d.layout.is_some() {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if tidy_ui::tool(ui, Glyph::Reset, "As at first").on_hover_text("As at first").clicked() {
+                        new = Some(None);
+                    }
+                });
+            }
+        });
+        ui.add_space(4.0);
+        let shown = d.tiles();
+        let mut keys: Vec<String> = shown.iter().map(|i| i.id.key()).collect();
+        let tiles: Vec<Tile> = shown.iter().map(|i| Tile { name: &i.shown, label: &i.label, icon: Some(i.glyph.into()), ..Tile::default() }).collect();
+        let edit = tidy_ui::edit_tiles(ui, &format!("edit {}", d.index), &tiles);
+        match edit {
+            Some(Edit::Move(from, to)) => {
+                let key = keys.remove(from);
+                keys.insert(to, key);
+            }
+            Some(Edit::Remove(i)) => _ = keys.remove(i),
+            None => {}
+        }
+        let others: Vec<&Item> = d.items.iter().filter(|i| !shown.iter().any(|s| s.id == i.id)).collect();
+        let mut added = false;
+        if others.is_empty() {
+            tidy_ui::note(ui, "All of them are shown.");
+        } else {
+            tidy_ui::caption(ui, "Add");
+            tidy_ui::groove(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(4.5 * tidy_ui::size::ROW).show(ui, |ui| {
+                    for i in others {
+                        let row = Row { name: &i.label, icon: Some(Glyph::Plus.into()), ..Row::default() };
+                        if tidy_ui::list_row(ui, row).clicked() {
+                            keys.push(i.id.key());
+                            added = true;
+                        }
+                    }
+                });
+            });
+        }
+        if edit.is_some() || added {
+            // those that are not there now, such as in another picture mode, are kept
+            let gone = d.layout.iter().flatten().filter(|k| !d.items.iter().any(|i| i.id.key() == **k));
+            keys.extend(gone.cloned());
+            new = Some(Some(keys));
+        }
+        if let Some(layout) = new {
+            self.arranged = Some((d.index, layout.clone(), Instant::now()));
+            ask(Ask::Arrange(d.index, layout));
+        }
     }
 }
 
@@ -329,6 +473,8 @@ pub struct State {
     pub leaving: bool,
     /// Keyboards and mice with a change to send, and since when.
     due: BTreeMap<usize, Instant>,
+    /// The tiles were arranged, and that is not saved yet.
+    arranged: Option<Instant>,
 }
 
 impl State {
@@ -369,6 +515,11 @@ impl App {
         for ask in asked {
             self.answer(ctx, ask);
         }
+        // not for every step while one is dragged
+        if self.tray.arranged.is_some_and(|t| t.elapsed() > SETTLE) {
+            self.tray.arranged = None;
+            self.save_settings();
+        }
         self.send_due(ctx);
         let shown = self.tray.icon.is_some().then(|| self.shown());
         if let Some((t, shown)) = self.tray.icon.as_mut().zip(shown) {
@@ -385,8 +536,10 @@ impl App {
         match ask {
             Ask::Opened => {
                 self.last_detect = None;
-                for m in self.devices.iter().filter_map(|d| d.monitor.as_ref()) {
-                    m.quick_refresh();
+                for d in &self.devices {
+                    if let Some(m) = &d.monitor {
+                        m.quick_refresh(self.settings.value.tiles.get(&d.driver.info().id).map(Vec::as_slice));
+                    }
                 }
             }
             Ask::Settings(device) => {
@@ -395,6 +548,16 @@ impl App {
                     None => self.view = View::Home,
                 }
                 self.show_window(ctx);
+            }
+            Ask::Arrange(i, layout) => {
+                let Some(d) = self.devices.get(i) else { return };
+                let (id, tiles) = (d.driver.info().id.to_string(), &mut self.settings.value.tiles);
+                match layout {
+                    Some(keys) => _ = tiles.insert(id, keys),
+                    None => _ = tiles.remove(&id),
+                }
+                self.tray.arranged = Some(Instant::now());
+                ctx.request_repaint_after(SETTLE + Duration::from_millis(50));
             }
             Ask::Quit => {
                 self.tray.leaving = true;
@@ -446,7 +609,8 @@ impl App {
             // the maker only if there is room for it
             let short = info.name.strip_prefix(info.maker.as_str()).map(str::trim).filter(|n| !n.is_empty() && info.name.len() > 14);
             let name = short.unwrap_or(&info.name).to_string();
-            Device { index: i, name, glyph, state: (status, format!("{words}{battery}")), empty, items, levels }
+            let layout = self.settings.value.tiles.get(&info.id).cloned();
+            Device { index: i, name, glyph, state: (status, format!("{words}{battery}")), empty, items, levels, layout }
         };
         Shown { look: self.settings.value.look, devices: self.visible_devices().into_iter().map(device).collect() }
     }
@@ -482,6 +646,8 @@ impl DeviceEntry {
                 now: self.lighting.effect as i64,
                 options,
                 off,
+                slide: None,
+                first: true,
                 locked: false,
             });
             if let Some(b) = self.brightness() {
@@ -493,7 +659,18 @@ impl DeviceEntry {
             let stages: Vec<(i64, String)> = m.dpi_stages.iter().enumerate().map(|(i, d)| (i as i64, format!("{d} DPI"))).collect();
             let at = m.active_stage;
             if let Some((_, shown)) = stages.get(at).cloned() {
-                items.push(Item { id: Id::Dpi, label: "DPI stage".into(), shown, glyph: Glyph::Crosshair, now: at as i64, options: stages, off: None, locked: false });
+                items.push(Item {
+                    id: Id::Dpi,
+                    label: "DPI stage".into(),
+                    shown,
+                    glyph: Glyph::Crosshair,
+                    now: at as i64,
+                    options: stages,
+                    slide: None,
+                    off: None,
+                    locked: false,
+                    first: true,
+                });
             }
             let rates = spec.poll_rates.iter().map(|hz| (i64::from(*hz), hertz(*hz))).collect();
             items.push(Item {
@@ -505,10 +682,25 @@ impl DeviceEntry {
                 options: rates,
                 off: None,
                 locked: false,
+                slide: None,
+                first: true,
             });
             items.push(Item::switch(Id::MotionSync, "Motion sync", Glyph::Swap, m.motion_sync));
             if spec.competitive && self.mouse_status.competitive_supported != Some(false) {
                 items.push(Item::switch(Id::Competitive, "Competitive", Glyph::Fast, m.competitive));
+            }
+            items.push(Item::switch(Id::Ripple, "Ripple control", Glyph::Sliders, m.ripple).later());
+            if spec.angle_snap {
+                items.push(Item::switch(Id::AngleSnap, "Angle snapping", Glyph::Single, m.angle_snap).later());
+            }
+            let lift: Vec<(i64, String)> = spec.lift_off.iter().map(|(v, n)| (i64::from(*v), n.to_string())).collect();
+            let sleep: Vec<(i64, String)> = spec.sleep_options.iter().map(|(v, n)| (i64::from(*v), n.to_string())).collect();
+            for (id, label, name, glyph, now, options) in [
+                (Id::LiftOff, "Lift-off distance", "Lift-off", Glyph::Mouse, i64::from(m.lift_off), lift),
+                (Id::Sleep, "Sleep after", "Sleep", Glyph::Power, i64::from(m.sleep_secs), sleep),
+            ] {
+                let shown = options.iter().find(|(v, _)| *v == now).map_or(label.into(), |(_, n)| format!("{name} {n}"));
+                items.push(Item { id, label: label.into(), shown, glyph, now, options, slide: None, off: None, locked: false, first: false });
             }
         }
         (items, levels)
@@ -526,7 +718,7 @@ impl DeviceEntry {
     fn quick_set(&mut self, id: Id, value: i64) -> bool {
         // the menu may be a moment behind
         let (items, levels) = self.quick();
-        let there = items.iter().any(|i| i.id == id && !i.locked && i.options.iter().any(|(v, _)| *v == value))
+        let there = items.iter().any(|i| i.id == id && !i.locked && i.takes(value))
             || levels
                 .iter()
                 .any(|l| !l.locked && ((l.id == id && (l.range.0..=l.range.1).contains(&value)) || l.mute.is_some_and(|m| m.0 == id && (value == m.2 || value == m.3))));
@@ -554,6 +746,10 @@ impl DeviceEntry {
             (Id::Polling, Some(m)) => m.poll_hz = value as u32,
             (Id::MotionSync, Some(m)) => m.motion_sync = value == 1,
             (Id::Competitive, Some(m)) => m.competitive = value == 1,
+            (Id::Ripple, Some(m)) => m.ripple = value == 1,
+            (Id::AngleSnap, Some(m)) => m.angle_snap = value == 1,
+            (Id::LiftOff, Some(m)) => m.lift_off = value as u8,
+            (Id::Sleep, Some(m)) => m.sleep_secs = value as u32,
             _ => return false,
         }
         match id {
@@ -583,14 +779,40 @@ impl super::pages::QmkState {
                         let options: Vec<(i64, String)> = o.iter().map(|(n, v)| (*v, n.clone())).collect();
                         let shown = options.iter().find(|(v, _)| *v == now).map_or_else(|| label.clone(), |(_, n)| n.clone());
                         let off = options.iter().find(|(_, n)| n.to_lowercase().contains("off")).map(|(v, _)| *v);
-                        items.push(Item { id, label, shown, glyph: Glyph::Lamp, now, options, off, locked: false });
+                        items.push(Item { id, label, shown, glyph: Glyph::Lamp, now, options, slide: None, off, locked: false, first: true });
                     }
                     ControlKind::Toggle { off, on } => {
                         let options = vec![(*off, "Off".into()), (*on, "On".into())];
-                        items.push(Item { id, shown: label.clone(), label, glyph: Glyph::Keyboard, now, options, off: Some(*off), locked: false });
+                        items.push(Item {
+                            id,
+                            shown: label.clone(),
+                            label,
+                            glyph: Glyph::Keyboard,
+                            now,
+                            options,
+                            slide: None,
+                            off: Some(*off),
+                            locked: false,
+                            first: true,
+                        });
                     }
                     ControlKind::Range { min, max } if c.label.to_lowercase().contains("brightness") => {
                         levels.push(Level { id, name: label, glyph: Glyph::Sun, now, range: (*min, *max), step: 1, mute: None, locked: false });
+                    }
+                    ControlKind::Range { min: 0, max } => {
+                        let glyph = if c.label.to_lowercase().contains("speed") { Glyph::Fast } else { Glyph::Lamp };
+                        items.push(Item {
+                            id,
+                            shown: label.clone(),
+                            label,
+                            glyph,
+                            now,
+                            options: Vec::new(),
+                            slide: Some((*max, 1, 1)),
+                            off: None,
+                            locked: false,
+                            first: false,
+                        });
                     }
                     _ => {}
                 }
@@ -648,7 +870,7 @@ mod tests {
         let mut content = Content::default();
         let device = |d: &DeviceEntry| {
             let (items, levels) = d.quick();
-            Device { index: 0, name: "K".into(), glyph: Glyph::Keyboard, state: (Status::Good, String::new()), empty: "", items, levels }
+            Device { index: 0, name: "K".into(), glyph: Glyph::Keyboard, state: (Status::Good, String::new()), empty: "", items, levels, layout: None }
         };
         let was = d.lighting.effect;
         let mut flip = |d: &mut DeviceEntry| {
@@ -666,6 +888,27 @@ mod tests {
         let (_, levels) = d.quick();
         assert!(d.quick_set(Id::Brightness, levels[0].range.0));
         assert!(!d.quick_set(Id::Brightness, levels[0].range.1 + 1));
+    }
+
+    #[test]
+    fn tiles_are_arranged_and_those_not_there_are_kept() {
+        let driver = drivers::all().into_iter().find(|d| d.capabilities().mouse).unwrap();
+        let (items, levels) = entry(driver).quick();
+        let mut d = Device { index: 0, name: "M".into(), glyph: Glyph::Mouse, state: (Status::Good, String::new()), empty: "", items, levels, layout: None };
+        let keys = |d: &Device| d.tiles().iter().map(|i| i.id.key()).collect::<Vec<_>>();
+        let first = keys(&d);
+        assert!(first.len() >= 3 && first.len() < d.items.len());
+        let all: std::collections::BTreeSet<String> = d.items.iter().map(|i| i.id.key()).collect();
+        assert_eq!(all.len(), d.items.len());
+        d.layout = Some(vec!["ripple".into(), "gone".into(), "dpi".into()]);
+        assert_eq!(keys(&d), ["ripple", "dpi"]);
+        d.layout = Some(Vec::new());
+        assert!(keys(&d).is_empty());
+        // looking at the page asks for nothing
+        let mut content = Content::default();
+        tidy_tray::picture(WIDTH, 1.0, true, |ui, _| {
+            content.edit(ui, &d, &mut |a| panic!("{a:?}"));
+        });
     }
 
     /// `OPENPERIPH_PICTURES=<folder> cargo test menu_pictures -- --ignored` draws the menu with simulated devices.
@@ -691,24 +934,46 @@ mod tests {
         }
         app.devices.retain(|d| d.driver.as_qmk().is_none_or(|q| q.demo) && d.driver.as_monitor().is_none_or(|m| m.demo.is_some()));
         let shown = app.shown();
-        let draw = |dark: bool, look: &str| {
-            for (i, d) in shown.devices.iter().enumerate() {
-                let mut content = Content { device: Some((d.index, d.name.clone())), ..Content::default() };
-                picture(&folder.join(format!("menu-{i}-{look}.png")), dark, &shown, &mut content);
-                if let Some(item) = d.items.iter().find(|i| i.options.len() > 2) {
-                    let id = item.id;
-                    let image = tidy_tray::picture(WIDTH, 2.0, dark, |ui, panel| {
-                        content.show(ui, panel, &shown, &mut |_| ());
-                        (content.choosing, content.fresh) = (Some(id), content.choosing.is_none());
-                    });
-                    save(&folder.join(format!("menu-{i}-choice-{look}.png")), &image);
-                }
+        for d in &shown.devices {
+            println!("{}", d.name);
+            for i in &d.items {
+                println!("  {:?} {} | {} | {} options {:?}{}", i.id, i.label, i.shown, i.options.len(), i.slide, if i.locked { " locked" } else { "" });
             }
-            picture(&folder.join(format!("menu-none-{look}.png")), dark, &Shown::default(), &mut Content::default());
+        }
+        let draw = |dark: bool, look: &str, i: usize, d: &Device| {
+            let mut content = Content { device: Some((d.index, d.name.clone())), ..Content::default() };
+            picture(&folder.join(format!("menu-{i}-{look}.png")), dark, &shown, &mut content);
+            let mut content = Content { device: Some((d.index, d.name.clone())), ..Content::default() };
+            let image = tidy_tray::picture(WIDTH, 2.0, dark, |ui, panel| {
+                content.show(ui, panel, &shown, &mut |_| ());
+                content.editing = true;
+            });
+            save(&folder.join(format!("menu-{i}-edit-{look}.png")), &image);
+            if let Some(id) = d.items.iter().find(|i| i.slide.is_some()).map(|i| i.id) {
+                let image = tidy_tray::picture(WIDTH, 2.0, dark, |ui, panel| {
+                    content.editing = false;
+                    content.show(ui, panel, &shown, &mut |_| ());
+                    content.choosing = Some(id);
+                });
+                save(&folder.join(format!("menu-{i}-slide-{look}.png")), &image);
+            }
+            if let Some(item) = d.items.iter().find(|i| i.options.len() > 2) {
+                let id = item.id;
+                let image = tidy_tray::picture(WIDTH, 2.0, dark, |ui, panel| {
+                    content.show(ui, panel, &shown, &mut |_| ());
+                    (content.choosing, content.fresh) = (Some(id), content.choosing.is_none());
+                });
+                save(&folder.join(format!("menu-{i}-choice-{look}.png")), &image);
+            }
         };
         std::thread::scope(|s| {
-            s.spawn(|| draw(true, "dark"));
-            draw(false, "light");
+            for (dark, look) in [(true, "dark"), (false, "light")] {
+                let (draw, folder) = (&draw, &folder);
+                s.spawn(move || picture(&folder.join(format!("menu-none-{look}.png")), dark, &Shown::default(), &mut Content::default()));
+                for (i, d) in shown.devices.iter().enumerate() {
+                    s.spawn(move || draw(dark, look, i, d));
+                }
+            }
         });
     }
 

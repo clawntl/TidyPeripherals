@@ -1,5 +1,7 @@
 //! What the user chose about the app itself, in `settings.json`. What belongs to a device is in `store.rs`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use tidy_store::Store;
 
@@ -28,11 +30,14 @@ pub struct Settings {
     pub tray: bool,
     /// With the icon: closing the window leaves the app running.
     pub close_to_tray: bool,
+    /// The tiles in its menu, by the device's id: only for those that were arranged.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub tiles: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { look: Look::System, update_check: true, previews: false, background: "plain".into(), tray: false, close_to_tray: true }
+        Self { look: Look::System, update_check: true, previews: false, background: "plain".into(), tray: false, close_to_tray: true, tiles: BTreeMap::new() }
     }
 }
 
