@@ -16,6 +16,18 @@ What differed from the plan, what was decided on the way, and what is still open
 - `/etc/modules-load.d/openperiph.conf` and `modprobe` are part of **Allow access**. The package loads the
   module with a udev rule on the graphics card.
 
+## Phase 2: settings and worker
+
+- `Shape::Action` holds the values that may be sent, because some codes take several (the menu keys, the
+  overlay position).
+- A mode change, a reset or an action is never overtaken: a slider moved before a mode change keeps its place,
+  or its value would end up in the other mode.
+- A code that the monitor did not list is read twice with another question in between, on both systems. The one
+  in between has to give a different answer, or the check would show nothing.
+- `0xFE` counts as locked when it is above the maximum, or on an ASUS level. 254 of 255 stays a value.
+- With no capabilities string, only the ranges and mute can be changed. The picks are shown but not offered,
+  because the monitor never said which values it takes.
+
 ## Open points
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.

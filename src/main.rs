@@ -16,6 +16,8 @@ mod drivers;
 mod hid;
 mod keycodes;
 mod look;
+#[allow(dead_code)]
+mod monitor;
 mod net;
 mod qmk;
 mod settings;

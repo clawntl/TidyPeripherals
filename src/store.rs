@@ -2,7 +2,9 @@
 //! so the app keeps its own copy). Stored as JSON under %APPDATA%\OpenPeriph on Windows and
 //! ~/.config/OpenPeriph on Linux, along with imported VIA keyboard definitions.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
@@ -108,5 +110,47 @@ pub fn remove_picture(name: &str) {
         if std::fs::remove_file(&p).is_err() {
             break;
         }
+    }
+}
+
+/// What is remembered about monitors. Their settings are not: a monitor keeps those itself.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Monitors {
+    /// The capabilities string by model, serial number and firmware: it is the slowest thing to read, and the
+    /// one that fails most.
+    #[serde(default)]
+    pub capabilities: BTreeMap<String, String>,
+    /// By model: the settings that were tried here and kept.
+    #[serde(default)]
+    pub tried: BTreeMap<String, BTreeSet<String>>,
+    /// By device: the last clarity level of ELMB.
+    #[serde(default)]
+    pub clarity: BTreeMap<String, u16>,
+}
+
+/// Several monitors have a thread each.
+static MONITORS: Mutex<()> = Mutex::new(());
+
+fn read_monitors() -> Monitors {
+    dir().map(|d| d.join("monitors.json")).and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+pub fn monitors() -> Monitors {
+    let _guard = MONITORS.lock();
+    read_monitors()
+}
+
+/// Changes what is remembered. Not being able to is no reason to stop: it is read again next time.
+pub fn remember_monitor(change: impl FnOnce(&mut Monitors)) {
+    let _guard = MONITORS.lock();
+    let old = read_monitors();
+    let mut new = old.clone();
+    change(&mut new);
+    if new == old {
+        return;
+    }
+    if let (Some(d), Ok(text)) = (dir(), serde_json::to_string_pretty(&new)) {
+        let _ = std::fs::create_dir_all(&d);
+        let _ = std::fs::write(d.join("monitors.json"), text);
     }
 }
