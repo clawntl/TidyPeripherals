@@ -112,6 +112,12 @@ What differed from the plan, what was decided on the way, and what is still open
 - The hue of single colours (`9B` to `A0`) is offered where it is listed, as the plain number, also where the menu
   counts from -30 to +30.
 
+## Phase 8: documents
+
+- The owner's test is `monitor-test.md`. The XG27ACSR has no setting with **Try it**, so group 9 only checks that.
+- NVIDIA's I2C option in `docs/linux.md` is AsusDisplay's advice and was not tried.
+- The issue form uses the label "monitor". GitHub leaves it out until the repository has such a label.
+
 ## Open points
 
 - **PG27UCWM with a smaller picture:** in its 24.5" and square modes it says "Dolby Vision" while HDR is off. OpenPeriph

@@ -22,5 +22,5 @@ inno = "{0DC0E32C-BE0B-4132-B0F4-7D5BB88BD599}"
 [linux]
 icon = "packaging/linux/openperiph.svg"
 categories = ["Settings", "HardwareSettings", "Utility"]
-keywords = ["keyboard", "mouse", "QMK", "VIA", "keymap", "RGB", "lighting", "firmware"]
+keywords = ["keyboard", "mouse", "QMK", "VIA", "keymap", "RGB", "lighting", "firmware", "monitor", "DDC"]
 rules = "packaging/linux/60-openperiph.rules"

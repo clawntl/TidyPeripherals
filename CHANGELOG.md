@@ -5,6 +5,14 @@ turns that heading into the new version, and the section becomes the release not
 
 ## Unreleased
 
+- New: **monitors.** Brightness, contrast, colour, input, volume and more on any monitor with DDC/CI, through the video
+  cable. Changes are made at once and kept by the monitor.
+- **ASUS gaming monitors:** also GameVisual, colour space, gamma, variable refresh rate, ELMB, overdrive, crosshair,
+  frame rate counter, timer, shortcut buttons and button locks. A locked setting says what is in the way.
+- **ASUS OLED and ProArt monitors:** also panel care, two or more inputs at once, presets, dark tones and room sensors.
+  These were tried on simulated monitors only. A setting that is not certain asks to be tried first.
+- **Copy report** and **Watch for changes** on a monitor's Device page help to add what is missing.
+- Linux: monitors need the module `i2c-dev` and a udev rule. The packages bring them, **Allow access** does it otherwise.
 - **New look**, shared with our other apps: the devices are at the left, a device's pages are tabs, and there are
   light and dark colours that can follow your desktop. The smoke and picture backgrounds are still there.
 - **Keys:** the keyboard is on top, and what the chosen key does and what it can do instead are below it. A

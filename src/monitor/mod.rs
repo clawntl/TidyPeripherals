@@ -7,7 +7,6 @@
 
 pub mod asus;
 pub mod demo;
-// all of it is used once every ASUS line is in
 pub mod feature;
 pub mod frames;
 pub mod samples;

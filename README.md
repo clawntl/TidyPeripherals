@@ -1,7 +1,7 @@
 # OpenPeriph
 
-Settings for your keyboards and mice, without the vendor software. OpenPeriph is a small app for
-**Windows and Linux** that talks to devices directly over USB. You don't need an account, it
+Settings for your keyboards, mice and monitors, without the vendor software. OpenPeriph is a small app for
+**Windows and Linux** that talks to devices directly, over USB or the video cable. You don't need an account, it
 works offline, and nothing has to keep running in the background afterwards.
 
 ![The keymap editor](docs/images/keys.png)
@@ -12,6 +12,8 @@ works offline, and nothing has to keep running in the background afterwards.
 - **Lighting**: effects, colour (with a proper colour picker), speed and brightness.
 - **Macros** that type text, press shortcuts and wait.
 - **Mouse settings**: DPI stages, polling rate, lift-off distance, debounce, sleep.
+- **Monitor settings**: brightness, input, volume and more on any monitor with DDC/CI. On ASUS monitors also picture
+  modes, colour, blur reduction, overlays, and care for OLED panels.
 - **Firmware updates** for keyboards that support them, keeping your settings.
 - **Backups** of a keyboard's keymap, macros and lighting.
 - **Updates itself** from GitHub releases.
@@ -23,6 +25,7 @@ stay out of the way; **Settings → Supported devices** lists everything the app
 | --- | --- |
 | ![Home](docs/images/home.png) | ![Lighting with the colour picker](docs/images/colour.png) |
 | ![Mouse settings](docs/images/mouse.png) | ![Firmware and device settings](docs/images/settings.png) |
+| ![Picture settings of a monitor](docs/images/monitor.png) | ![Overlays of a monitor](docs/images/monitor-overlays.png) |
 
 ## Supported devices
 
@@ -32,6 +35,8 @@ stay out of the way; **Settings → Supported devices** lists everything the app
 | **Cooler Master SK620** (running [our QMK firmware](https://github.com/clawntl/qmk-sk620)) | Everything above, plus firmware updates | [Cooler Master SK620](docs/devices/cooler-master-sk620.md) |
 | **CIY X78** keyboard (UK ISO) | Keys on the normal and Fn layers, lighting | [CIY X78](docs/devices/ciy-x78.md) |
 | **Attack Shark R5 ULTRA** mouse | DPI, polling, sensor, buttons, power | [Attack Shark R5 ULTRA](docs/devices/attack-shark-r5-ultra.md) |
+| Any **monitor with DDC/CI** | Brightness, contrast, colour, input, volume | [Monitors](docs/devices/monitors.md) |
+| **ASUS** gaming and ProArt monitors | Also picture modes, motion, overlays, panel care, buttons. New, and tried on few models so far | [Monitors](docs/devices/monitors.md#asus) |
 
 ## Download
 
@@ -50,7 +55,7 @@ the old version can't start it. It updates your installation and keeps your sett
 
 On Linux, devices need a udev rule before you can use them without root. The Arch and Debian
 packages install these rules. Otherwise, OpenPeriph shows **Allow access** and adds the rule for you. See
-[Linux](docs/linux.md).
+[Linux](docs/linux.md). Monitors need one more rule and a kernel module, which come the same way.
 
 ## Updates
 
@@ -76,7 +81,8 @@ your desktop) and what's behind the panels: plain, faint smoke, or a picture of 
 
 ## Licence
 
-[AGPL-3.0](LICENSE).
+[AGPL-3.0](LICENSE). The monitor support has parts from two projects under the MIT licence, see
+[third-party code](docs/third-party.md).
 
-OpenPeriph isn't affiliated with QMK, VIA, Cooler Master, CIY or Attack Shark. It writes settings
+OpenPeriph isn't affiliated with QMK, VIA, Cooler Master, CIY, Attack Shark or ASUS. It writes settings
 to your devices' own memory: use it at your own risk.
