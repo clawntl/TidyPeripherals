@@ -38,6 +38,19 @@ What differed from the plan, what was decided on the way, and what is still open
 - `--small` draws the smallest window, and `--page monitor-silent` a monitor that does not answer.
 - Pictures: keyboard and mouse pages are the same, pixel for pixel, as before, apart from the list at the left.
 
+## Phase 4: study of DisplayWidget Center
+
+- The result is `docs/protocols/asus-monitors.md`. The installer is an MSI; it was unpacked with 7-Zip and neither run
+  nor installed. Zword is not on this computer, so the .NET program was read with a small bytecode reader written for
+  it and REA's inspection. The native library was read with a disassembler and with Ghidra through REA.
+- **ELMB Sync and the clarity position are not in ASUS's app.** So they stay in the monitor's menu, and nothing about
+  them becomes "one source".
+- `EE` with a maximum of 1 is a switch, above that a level. The app trusts the maximum over the listed values.
+- A small line of esports monitors ("Ace") has its own picture modes and aspect control (`D3`). The plan did not know
+  it. No capabilities string of one is known, so what is special to it is shown as "one source".
+- The app gives blue light only to Racing on gaming monitors, but the XG27ACSR has it in User. What the monitor
+  answers goes before the app's table.
+
 ## Open points
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.
