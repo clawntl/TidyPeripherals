@@ -51,6 +51,17 @@ What differed from the plan, what was decided on the way, and what is still open
 - The app gives blue light only to Racing on gaming monitors, but the XG27ACSR has it in User. What the monitor
   answers goes before the app's table.
 
+## Phase 5: the XG27ACSR's settings
+
+- `src/monitor/asus.rs` has the settings, `src/monitor/frames.rs` the steps between off, VRR and ELMB.
+- The gains are locked unless the colour temperature is User, as the plan's table says. The monitor does not say so
+  itself.
+- If ELMB stays greyed out after VRR was turned off, OpenPeriph waits up to 12 seconds, puts VRR back and says that it
+  needs more than 85 Hz. The reason is from the manual; the monitor does not give one.
+- While ELMB Sync is on, OpenPeriph does not touch VRR: nobody has tried what happens then.
+- The firmware is the maximum of `FF`, written as in the menu: `MCM102`.
+- The monitor lists none of the values that mean "nothing" for its two shortcut buttons, so that is not offered.
+
 ## Open points
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.

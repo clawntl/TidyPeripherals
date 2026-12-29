@@ -22,7 +22,7 @@ use crate::device::Driver;
 use crate::drivers::monitor::MonitorDriver;
 use crate::look::{self, Tone};
 use crate::monitor::feature::{Feature, Shape, State};
-use crate::monitor::{self, demo, Change, Event, Job, Snapshot};
+use crate::monitor::{self, demo, Change, Event, Frames, Job, Snapshot};
 
 /// Settings that belong together. One the monitor does not have is left out, and so is an empty card.
 pub struct Card {
@@ -76,6 +76,8 @@ pub struct MonitorState {
     pending: BTreeMap<&'static str, u16>,
     /// Why a change did not happen, by setting.
     errors: BTreeMap<&'static str, String>,
+    /// The way to show frames that was asked for and is not confirmed yet.
+    frames: Option<Frames>,
     reporting: bool,
     watch: Watch,
     /// What this PC is connected with: "DisplayPort", "HDMI-A-1".
@@ -98,7 +100,7 @@ impl MonitorState {
 
     /// How many times running it may be missing before it counts as gone. A change of its mode takes seconds.
     pub(super) fn patience(&self) -> u8 {
-        if self.pending.is_empty() {
+        if self.pending.is_empty() && self.frames.is_none() {
             1
         } else {
             8
@@ -170,6 +172,12 @@ impl MonitorState {
                 }
                 if let Err(e) = result {
                     self.errors.insert(id, e);
+                }
+            }
+            Event::Frames(result) => {
+                self.frames = None;
+                if let Err(e) = result {
+                    self.errors.insert("frames", e);
                 }
             }
             Event::Report(_) => self.reporting = false,

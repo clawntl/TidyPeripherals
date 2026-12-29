@@ -57,6 +57,8 @@ pub struct Fake {
     /// The parts of codes that hold several settings. A change may touch one of them at a time.
     pub parts: Vec<(u8, u16)>,
     pub writes: Vec<(u8, u16)>,
+    /// The refresh rate is too low for ELMB.
+    pub slow: bool,
     /// What should never have been sent.
     pub faults: Vec<String>,
 }
@@ -89,6 +91,7 @@ impl Fake {
             stubborn: Vec::new(),
             parts: Vec::new(),
             writes: Vec::new(),
+            slow: false,
             faults: Vec::new(),
         }
     }
@@ -224,7 +227,7 @@ impl Fake {
         if vrr {
             self.values.insert(0xEE, Vcp { current: 0, max: 0 });
         } else {
-            let max = if blue > 0 && elmb == 0 { 0 } else { 5 };
+            let max = if self.slow || (blue > 0 && elmb == 0) { 0 } else { 5 };
             self.values.insert(0xEE, Vcp { current: elmb, max });
         }
         let on = !vrr && elmb > 0;

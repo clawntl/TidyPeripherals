@@ -63,7 +63,7 @@ impl Bench {
         let caps = b.seen().model.caps.clone();
         let features: Vec<&'static Feature> = TRICKY.iter().collect();
         b.fake.lock().unwrap().parts = features.iter().filter(|f| f.shared).map(|f| (f.code, f.mask)).collect();
-        let model = Model { name: "T".into(), maker: "T".into(), firmware: None, caps, features, locks: |_, _| None };
+        let model = Model { name: "T".into(), maker: "T".into(), firmware: None, caps, asus: None, features, locks: |_, _| None };
         b.worker.seen = Some(Snapshot::new(Arc::new(model)));
         b.run([Job::Refresh(vec![0x10, 0xDC, 0xFD, 0xEE, 0xE0])]);
         b.fake.lock().unwrap().writes.clear();
@@ -271,7 +271,13 @@ fn the_report_leaves_out_the_serial_number() {
     let events = b.run([Job::Report]);
     let Some(Event::Report(text)) = events.into_iter().last() else { panic!("no report") };
     assert!(!text.contains("SIMULATED"));
-    for line in ["ASUS XG27ACSR (AUS AA43)", "10    003C/0064  Brightness", "E8    not read", "FC    0818/081F"] {
+    for line in [
+        "ASUS XG27ACSR (AUS AA43)",
+        "10    003C/0064  Brightness",
+        "E8    not read",
+        "FC    0818/081F  Find the input by itself, Power light",
+        "Settings: Gaming, newer table",
+    ] {
         assert!(text.contains(line), "{line}\n{text}");
     }
     assert_eq!(b.writes(), []);

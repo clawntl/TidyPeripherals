@@ -46,6 +46,11 @@ impl Edid {
     pub fn letters(&self) -> String {
         letters(self.maker)
     }
+
+    /// What this one monitor is remembered under.
+    pub fn key(&self) -> String {
+        format!("{} {:04X} {}", self.letters(), self.product, self.serial)
+    }
 }
 
 pub fn letters(maker: u16) -> String {

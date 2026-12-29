@@ -5,10 +5,12 @@
 //! How the worker waits, tries again and lets a monitor settle follows display-toolkit
 //! (github.com/feffelicious/display-toolkit, MIT, © 2026 Feffelicious and contributors). See docs/third-party.md.
 
+pub mod asus;
 pub mod demo;
-// all of it is used once the ASUS settings are in
+// all of it is used once every ASUS line is in
 #[allow(dead_code)]
 pub mod feature;
+pub mod frames;
 pub mod standard;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -20,6 +22,8 @@ use crate::ddc::caps::Capabilities;
 use crate::ddc::edid::Edid;
 use crate::ddc::{Clock, Ddc, Line, Trouble, Vcp};
 use crate::store;
+pub use frames::Frames;
+
 use feature::{After, Feature, Lock, Settle, Shape, State};
 
 /// These only take commands and never answer: they are not read.
@@ -42,6 +46,8 @@ pub struct Model {
     pub maker: String,
     pub firmware: Option<String>,
     pub caps: Capabilities,
+    /// Whose settings it uses besides the standard ones.
+    pub asus: Option<asus::Kind>,
     /// The settings it has.
     pub features: Vec<&'static Feature>,
     /// What locks a setting besides what the monitor itself says.
@@ -49,15 +55,21 @@ pub struct Model {
 }
 
 impl Model {
-    /// The monitor's settings from its capabilities.
-    fn new(edid: &Edid, caps: Capabilities, firmware: Option<Vcp>) -> Model {
+    /// The monitor's settings from its capabilities, and for one of ASUS's from the table it uses.
+    fn new(edid: &Edid, caps: Capabilities, firmware: Option<Vcp>, table: Option<Vcp>) -> Model {
+        let name = if edid.name.is_empty() { caps.model().unwrap_or_default().into() } else { edid.name.clone() };
+        let asus = if edid.maker == asus::MAKER { asus::kind(&name, table) } else { None };
         Model {
-            name: if edid.name.is_empty() { caps.model().unwrap_or_default().into() } else { edid.name.clone() },
             maker: crate::ddc::edid::maker_name(edid.maker),
-            firmware: firmware.map(|f| format!("{}.{}", f.current >> 8, f.current & 0xFF)),
-            features: standard::FEATURES.iter().filter(|f| f.offered(&caps)).collect(),
+            firmware: firmware.map(|f| if edid.maker == asus::MAKER { asus::firmware(f) } else { format!("{}.{}", f.current >> 8, f.current & 0xFF) }),
+            features: match asus {
+                Some(kind) => asus::features(kind, &name, &caps),
+                None => standard::FEATURES.iter().filter(|f| f.offered(&caps)).collect(),
+            },
+            locks: asus.map_or(|_, _| None, asus::locks),
+            name,
+            asus,
             caps,
-            locks: |_, _| None,
         }
     }
 
@@ -170,6 +182,9 @@ pub enum Job {
         id: &'static str,
         value: u16,
     },
+    /// Variable refresh rate, ELMB, or neither.
+    #[allow(dead_code)] // its page comes next
+    Frames(Frames),
     /// Every advertised code with its value, as text to send to someone.
     Report,
     /// Remember every value.
@@ -200,6 +215,7 @@ pub enum Event {
         value: u16,
         result: Result<(), String>,
     },
+    Frames(Result<(), String>),
     Report(String),
     Watching,
     Watched(Result<Vec<Change>, String>),
@@ -240,6 +256,8 @@ struct Worker<N: Fn(Event)> {
     loading: bool,
     silent: usize,
     baseline: Option<BTreeMap<u8, Vcp>>,
+    /// The last level of ELMB that was on.
+    clarity: Option<u16>,
     /// The window has let go of the monitor.
     left: bool,
 }
@@ -247,7 +265,7 @@ struct Worker<N: Fn(Event)> {
 impl<N: Fn(Event)> Worker<N> {
     fn new(start: Start, rx: Receiver<Job>, notify: N) -> Worker<N> {
         let (jobs, reads) = (VecDeque::new(), VecDeque::new());
-        Worker { start, rx, notify, line: None, seen: None, jobs, reads, loading: false, silent: 0, baseline: None, left: false }
+        Worker { start, rx, notify, line: None, seen: None, jobs, reads, loading: false, silent: 0, baseline: None, clarity: None, left: false }
     }
 
     /// Waits for something to do. False when nothing will come any more.
@@ -361,6 +379,10 @@ impl<N: Fn(Event)> Worker<N> {
                 let result = self.set(id, value);
                 (self.notify)(Event::Set { id, value, result });
             }
+            Job::Frames(to) => {
+                let result = self.frames(to);
+                (self.notify)(Event::Frames(result));
+            }
             Job::Report => {
                 let text = self.report();
                 (self.notify)(Event::Report(text));
@@ -431,8 +453,26 @@ impl<N: Fn(Event)> Worker<N> {
     fn put(&mut self, code: u8, reading: Reading) {
         if let Some(seen) = self.seen.as_mut() {
             seen.put(code, reading);
+            if code == asus::CLARITY {
+                let level = seen.value("elmb").filter(|v| *v > 0);
+                self.keep_clarity(level);
+            }
         }
         (self.notify)(Event::Read(code, reading));
+    }
+
+    /// Remembers the level of ELMB, to go back to when it is switched on again.
+    fn keep_clarity(&mut self, level: Option<u16>) {
+        if level.is_none() || self.clarity == level {
+            return;
+        }
+        self.clarity = level;
+        if let (true, Some(level)) = (self.start.remember, level) {
+            let key = self.start.edid.key();
+            store::remember_monitor(|m| {
+                m.clarity.insert(key, level);
+            });
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -448,9 +488,14 @@ impl<N: Fn(Event)> Worker<N> {
             // one that was only just switched on takes a moment
             self.start.clock.wait(Duration::from_secs(1));
         }
-        let firmware = self.get_unlisted(standard::FIRMWARE);
+        let is_asus = self.start.edid.maker == asus::MAKER;
+        let firmware = self.get_unlisted(if is_asus { asus::FIRMWARE } else { standard::FIRMWARE });
+        let table = if is_asus { self.get_unlisted(asus::TABLE) } else { None };
         let caps = self.capabilities(firmware)?;
-        let model = Arc::new(Model::new(&self.start.edid, caps, firmware));
+        if self.start.remember {
+            self.clarity = store::monitors().clarity.get(&self.start.edid.key()).copied();
+        }
+        let model = Arc::new(Model::new(&self.start.edid, caps, firmware, table));
         let seen = Snapshot::new(model.clone());
         self.loading = true;
         for code in seen.codes() {
@@ -467,7 +512,7 @@ impl<N: Fn(Event)> Worker<N> {
     /// What the monitor has: remembered, or asked for, or found out by reading.
     fn capabilities(&mut self, firmware: Option<Vcp>) -> Result<Capabilities, String> {
         let edid = &self.start.edid;
-        let key = format!("{} {:04X} {} {}", edid.letters(), edid.product, edid.serial, firmware.map_or(String::new(), |f| format!("{:04X}/{:04X}", f.current, f.max)));
+        let key = format!("{} {}", edid.key(), firmware.map_or(String::new(), |f| format!("{:04X}/{:04X}", f.current, f.max)));
         if self.start.remember {
             if let Some(raw) = store::monitors().capabilities.get(&key) {
                 return Ok(Capabilities::parse(raw));
@@ -627,6 +672,9 @@ impl<N: Fn(Event)> Worker<N> {
         let edid = &self.start.edid;
         let mut out = format!("{} {} ({} {:04X})\n", m.maker, m.name, edid.letters(), edid.product);
         out += &format!("Firmware: {}\n", m.firmware.as_deref().unwrap_or("not known"));
+        if let Some(kind) = m.asus {
+            out += &format!("Settings: {:?}, {} table\n", kind.line, if kind.new_table { "newer" } else { "older" });
+        }
         out += &format!("OpenPeriph {}, {}\n\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
         out += if m.caps.raw.is_empty() { "The monitor gives no capabilities string. These codes answered:" } else { &m.caps.raw };
         out += "\n\nCode  value/maximum\n";

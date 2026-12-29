@@ -15,7 +15,7 @@ pub const FIRMWARE: u8 = 0xC9;
 /// These are read to see what there is when a monitor gives no capabilities string.
 pub const FIRST: [u8; 11] = [BRIGHTNESS, CONTRAST, TEMPERATURE, RED, GREEN, BLUE, INPUT, 0x62, 0x87, 0x8A, 0x8D];
 
-const TEMPERATURES: Names = &[
+pub const TEMPERATURES: Names = &[
     (1, "sRGB"),
     (2, "Native"),
     (3, "4000 K"),
