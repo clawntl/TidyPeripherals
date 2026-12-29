@@ -139,6 +139,8 @@ settings that were not named one by one.
 | `FB` | Shortcut key 1 (high), 2 (low) | see each line | App, Ref, Own | Two sources |
 | `FC` | bit 0 power light, 1 power key lock, 2 key lock, 3 mute, 4 input detection | switches | Ref, DT, Own | Confirmed |
 
+The PG32UCDM lists its crosshairs without 0. OpenPeriph offers "off" all the same, or one could not be switched off again.
+
 In `FC`, 1 is on. Changing one bit reads the value first, changes that bit and writes the rest back.
 
 Every value of `FE` (or a maximum of `FE`) means that the setting cannot be used right now. A maximum of 0 means the

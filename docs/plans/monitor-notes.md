@@ -102,6 +102,9 @@ What differed from the plan, what was decided on the way, and what is still open
 - **Business and home** monitors keep to the standard settings. No capabilities string of one could be found in any
   source, and the plan says not to go further then. What ASUS's app does with them is in `asus-monitors.md`. Their
   Device page asks for a report. The same goes for the esports models.
+- **ZenScreen** too: no string of one was found. So the battery, the power over USB-C, rotation and two screens are not
+  offered, though it is known where ASUS's app reads them.
+- `.github/ISSUE_TEMPLATE/monitor_report.yml` asks owners for a report. It also says which settings they tried and kept.
 - **ProArt:** only two strings are known, and no value of any monitor. The simulated ones have made-up values, and the
   names PA279CV and PA32UC stand for "with a V" and "without": the strings themselves only say "ProArtDisplay".
 - ProArt locks are only said where the app and the preset make them certain (HDR, sRGB, power saving). For the

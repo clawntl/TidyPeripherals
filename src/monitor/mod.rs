@@ -8,7 +8,6 @@
 pub mod asus;
 pub mod demo;
 // all of it is used once every ASUS line is in
-#[allow(dead_code)]
 pub mod feature;
 pub mod frames;
 pub mod samples;
@@ -836,6 +835,9 @@ impl<N: Fn(Event)> Worker<N> {
         out += &format!("Firmware: {}\n", m.firmware.as_deref().unwrap_or("not known"));
         if let Some(kind) = m.asus {
             out += &format!("Settings: {:?}, {} table\n", kind.line, format!("{:?}", kind.table).to_lowercase());
+        }
+        if !seen.tried.is_empty() {
+            out += &format!("Tried and kept: {}\n", seen.tried.iter().cloned().collect::<Vec<_>>().join(", "));
         }
         out += &format!("OpenPeriph {}, {}\n\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
         out += if m.caps.raw.is_empty() { "The monitor gives no capabilities string. These codes answered:" } else { &m.caps.raw };

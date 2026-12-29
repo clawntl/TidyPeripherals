@@ -93,7 +93,7 @@ static GAMING: &[Feature] = &[
 /// Only where they are not something else on the older table.
 static GAMING_NEW: &[Feature] = &[
     Feature::choice("hdr", "HDR mode", HDR, HDR_MODES).mask(0xFFFF).after(PICTURE, 1000),
-    Feature::choice("crosshair", "Crosshair", 0xE3, CROSSHAIRS),
+    Feature::choice("crosshair", "Crosshair", 0xE3, CROSSHAIRS).zero(),
     Feature::choice("saving", "Power mode", 0xE1, POWER).after(&[BRIGHTNESS], 500),
     Feature::bit("vrr", "Variable refresh rate", TOGGLES, 0).mode().after(MOTION, 300),
     Feature::bit("ascr", "Dynamic contrast", TOGGLES, 1).hint("ASCR: changes the backlight with the picture").after(&[BRIGHTNESS, CLARITY], 300),

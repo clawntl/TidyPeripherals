@@ -353,6 +353,8 @@ fn a_setting_from_one_source_is_tried_before_it_is_used() {
     assert_eq!(tried(b.run([Job::Try { id: "shadows", value: 1 }])), Ok(0));
     b.run([Job::Verdict { id: "shadows", good: true }]);
     assert_eq!((b.set("shadows", 2), b.writes()), (Ok(()), vec![(0xEF, 1), (0xEF, 2)]));
+    let report = b.run([Job::Report]).into_iter().find_map(|e| if let Event::Report(t) = e { Some(t) } else { None }).unwrap();
+    assert!(report.contains("Tried and kept: shadows\n"), "{report}");
     // a monitor that does not take it
     b.fake.lock().unwrap().stubborn = vec![0xE2];
     assert_eq!(tried(b.run([Job::Try { id: "overdrive", value: 1 }])), Err("The monitor kept 0.".into()));

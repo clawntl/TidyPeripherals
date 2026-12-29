@@ -1,0 +1,48 @@
+name: Monitor report
+description: How OpenPeriph works with your monitor, or a setting it does not have yet
+title: "[Monitor] "
+labels: ["monitor"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. A report also helps when everything works: then others know that this model was tried.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: ROG Strix XG27ACSR
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: How well does it work?
+      options:
+        - Everything works
+        - Some settings are missing or wrong
+        - The monitor is not found, or nothing works
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and connection
+      placeholder: Windows 11, DisplayPort, NVIDIA
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What is missing or wrong?
+      description: |
+        If you used **Try it** on a setting, say which and what the monitor did. If a setting is missing, **Watch for
+        changes** on the monitor's Device page shows which code it uses.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: On the monitor's Device page, press **Copy report** and paste it here. The serial number is not in it.
+      render: text
+    validations:
+      required: true

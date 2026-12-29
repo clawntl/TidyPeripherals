@@ -97,7 +97,7 @@ fn line(name: &str) -> Option<Line> {
 /// `ROG PG32UCWM` and `ASUS VA27` without what is in front.
 fn model(name: &str) -> String {
     let name = name.to_uppercase();
-    let words = name.split_whitespace().filter(|w| !matches!(*w, "ASUS" | "ROG" | "TUF" | "PROART"));
+    let words = name.split_whitespace().filter(|w| !matches!(*w, "ASUS" | "ROG" | "TUF" | "PROART" | "ZENSCREEN"));
     words.collect::<Vec<_>>().join(" ")
 }
 
@@ -438,6 +438,11 @@ mod tests {
             assert!(standard::FEATURES.iter().any(|s| s == *f), "{name} has {}", f.id);
         }
         assert_eq!((b.set("brightness", 60), b.writes()), (Ok(()), vec![(BRIGHTNESS, 60)]));
+    }
+
+    #[test]
+    fn portable_monitors_keep_to_the_standard() {
+        ["MB16AC", "ZENSCREEN MB16QHG", "MQ16AH"].into_iter().for_each(only_standard);
     }
 
     #[test]

@@ -180,6 +180,8 @@ mod tests {
         );
         assert_eq!(b.writes(), [(0xF4, 5), (0xF5, 0x1200 | 0x0F), (0xF5, 0x1211)]);
         assert!(b.set("windows", 6).is_err(), "it has only the equal split");
+        // its crosshairs are listed without "off"
+        assert_eq!((b.set("crosshair", 8), b.set("crosshair", 0)), (Ok(()), Ok(())));
     }
 
     #[test]

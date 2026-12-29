@@ -87,6 +87,8 @@ pub struct Feature {
     pub fill: u16,
     /// The monitor lists only the upper half of its values.
     pub upper: bool,
+    /// 0 is off, and is there even where the monitor lists only the others.
+    pub zero: bool,
 }
 
 impl Feature {
@@ -109,6 +111,7 @@ impl Feature {
             like: 0,
             fill: 0,
             upper: false,
+            zero: false,
         }
     }
 
@@ -220,6 +223,11 @@ impl Feature {
         self
     }
 
+    pub const fn zero(mut self) -> Feature {
+        self.zero = true;
+        self
+    }
+
     pub const fn upper(mut self) -> Feature {
         self.upper = true;
         self
@@ -304,7 +312,7 @@ impl Feature {
                         return false;
                     }
                     let known = !other.is_empty() || names.iter().any(|(v, _)| *v == value);
-                    known && if list.is_empty() { self.level && below_max } else { self.lists(list, value) }
+                    known && if list.is_empty() { self.level && below_max } else { self.lists(list, value) || (self.zero && value == 0) }
                 }
             }
     }
