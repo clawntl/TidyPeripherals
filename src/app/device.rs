@@ -17,6 +17,10 @@ pub enum Danger {
     Keymap,
     Macros,
     Bootloader,
+    /// An action of a monitor.
+    Monitor(&'static str),
+    /// Another input of a monitor.
+    Input(u16),
 }
 
 impl Danger {
@@ -31,13 +35,17 @@ impl Danger {
                 "The keyboard stops typing until it gets new firmware or is plugged in again. That is for flashing it with another program.",
                 "Restart it",
             ),
+            Danger::Monitor("power") => ("Turn the monitor off?", "Its own power button turns it on again.", "Turn it off"),
+            Danger::Monitor("reset-colours") => ("Reset the colours?", "They go back to how the monitor came.", "Reset the colours"),
+            Danger::Monitor(_) => ("Reset the monitor?", "Every setting goes back to how the monitor came, also those that are only in its own menu.", "Reset it"),
+            Danger::Input(_) => ("Switch to another input?", "The picture of this PC goes away. The monitor's own buttons bring it back.", "Switch"),
         }
     }
 }
 
 impl App {
     /// The picture of the device, with what is known about it next to it.
-    fn about(&mut self, ui: &mut Ui, facts: &[(&str, String)]) {
+    pub(super) fn about(&mut self, ui: &mut Ui, facts: &[(&str, String)]) {
         let i = self.selected;
         let info = self.device().driver.info().clone();
         let what = format!("{}, {}", info.maker, self.kind_text(i));
@@ -327,6 +335,14 @@ impl App {
         let i = self.selected;
         let info = self.device().driver.info().clone();
         let def = self.device().driver.as_qmk().and_then(|d| d.definition());
+        if let Some(m) = self.devices[i].monitor.as_mut() {
+            match danger {
+                Danger::Monitor(id) => m.act(id),
+                Danger::Input(value) => m.set("input", value),
+                _ => {}
+            }
+            return;
+        }
         let Some(q) = self.devices[i].qmk.as_mut() else { return };
         match danger {
             Danger::Keymap => q.send(Job::ResetKeymap(def)),
@@ -338,6 +354,7 @@ impl App {
                 }
             }
             Danger::Bootloader => q.send(Job::Bootloader(super::pages::bootloader_fallback(info.vendor_id, info.product_id))),
+            Danger::Monitor(_) | Danger::Input(_) => {}
         }
     }
 

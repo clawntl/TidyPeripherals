@@ -16,14 +16,16 @@ target\release\openperiph.exe      # Windows
 
 Options:
 
-- `--demo` adds a simulated SK620, so you can try the QMK pages without one.
+- `--demo` adds a simulated SK620 and two simulated monitors, so you can try their pages without them.
 - `--look light|dark` for this run only, `--no-update-check`.
 - `--screenshot <file.png> --page <page>` draws the window, saves a picture and exits. Pages: `home`,
   `keys`, `lighting`, `colour`, `macros`, `settings`, `mouse`, `mouse-device`, `x78`, `x78-lighting`,
-  `x78-any`, `about`, `fw-update`, `fw-replug`, `app-update`, `flashing`. `--click X,Y` (repeatable)
+  `x78-any`, `about`, `fw-update`, `fw-replug`, `app-update`, `flashing`, `monitor`, `monitor-colour`,
+  `monitor-setup`, `monitor-device`, `monitor-silent`. `--small` draws the smallest window. `--click X,Y` (repeatable)
   clicks first, `--find TEXT` looks for a key, `--after SECONDS` waits longer. Nothing is saved, and the
   Apply button sends nothing. **QMK pages do write to a keyboard:** only click on them with the simulated one.
-  The pictures in `docs/images` are made this way.
+  A picture never
+  reaches a real monitor. The pictures in `docs/images` are made this way.
 
 Code is formatted with `cargo fmt` (see `rustfmt.toml`).
 

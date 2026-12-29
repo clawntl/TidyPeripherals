@@ -666,13 +666,11 @@ pub const MONITOR_RULES: [&str; 2] = [
 ];
 
 /// Lets the signed-in person use the monitors, now and after a restart.
-#[allow(dead_code)]
 #[cfg(target_os = "linux")]
 pub fn install_monitor_access() -> Result<(), String> {
     install_rule_lines(&MONITOR_RULES.map(String::from), true)
 }
 
-#[allow(dead_code)]
 #[cfg(not(target_os = "linux"))]
 pub fn install_monitor_access() -> Result<(), String> {
     Ok(())

@@ -28,6 +28,16 @@ What differed from the plan, what was decided on the way, and what is still open
 - With no capabilities string, only the ranges and mute can be changed. The picks are shown but not offered,
   because the monitor never said which values it takes.
 
+## Phase 3: pages
+
+- All of a monitor's settings are read as soon as it is connected, as with QMK keyboards, not when its page is
+  opened. The open page is read again when it is opened and when the window is gone back to.
+- A change to another input is asked about, except from another kind of input back to the kind this PC is on.
+- A monitor with a change under way may be missing for 8 looks (12 seconds) before it counts as gone.
+- **Watch for changes** and **Copy report** are in a card "Is a setting missing?" on the Device tab.
+- `--small` draws the smallest window, and `--page monitor-silent` a monitor that does not answer.
+- Pictures: keyboard and mouse pages are the same, pixel for pixel, as before, apart from the list at the left.
+
 ## Open points
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.

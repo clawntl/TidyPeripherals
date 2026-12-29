@@ -363,7 +363,7 @@ impl Driver for CiyX78 {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { key_remap: true, fn_layer: true, lighting: true, mouse: false, qmk: false }
+        Capabilities { key_remap: true, fn_layer: true, lighting: true, ..Default::default() }
     }
 
     fn layout(&self) -> &KeyboardLayout {

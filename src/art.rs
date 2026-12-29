@@ -1,5 +1,7 @@
 //! Pictures of the devices, and the colours of their lights: what cannot follow the theme.
 
+pub mod monitor;
+
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Mesh, Painter, Pos2, Rect, Shape, Stroke, TextureHandle, TextureOptions, Vec2};
 
 pub fn lerp_colour(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -236,24 +238,32 @@ pub fn generic_keys() -> Vec<ArtKey> {
 
 /// The shape of a mouse as an icon for lists, in the colour of their text.
 pub fn mouse_icon(ctx: &egui::Context, ink: Color32) -> tidy_ui::Icon {
-    let id = egui::Id::unique(("mouse-icon", ink));
+    // how far a point is from a rounded outline, and from the wheel
+    drawn_icon(ctx, "mouse-icon", ink, |x, y| {
+        let wheel = ((x - 8.0).powi(2) + (y - y.clamp(4.2, 6.2)).powi(2)).sqrt() - 0.7;
+        (from_box(x - 8.0, y - 8.0, 0.6, 2.7, 3.8).abs() - 0.7).min(wheel)
+    })
+}
+
+/// How far a point is from a box with round corners around the middle; less than 0 inside.
+fn from_box(x: f32, y: f32, half_width: f32, half_height: f32, corner: f32) -> f32 {
+    let (dx, dy) = (x.abs() - half_width, y.abs() - half_height);
+    (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - corner
+}
+
+/// An icon from how far each point of a square of 16 is from its lines.
+fn drawn_icon(ctx: &egui::Context, name: &'static str, ink: Color32, far: impl Fn(f32, f32) -> f32) -> tidy_ui::Icon {
+    let id = egui::Id::unique((name, ink));
     let known: Option<TextureHandle> = ctx.data(|d| d.get_temp(id));
     let texture = known.unwrap_or_else(|| {
         const SIDE: usize = 64;
         let at = |i: usize| (i as f32 + 0.5) / SIDE as f32 * 16.0;
-        // how far a point is from a rounded outline, and from the wheel
-        let outline = |x: f32, y: f32| {
-            let (dx, dy) = ((x - 8.0).abs() - 0.6, (y - 8.0).abs() - 2.7);
-            let far = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0);
-            (far - 3.8).abs() - 0.7
-        };
-        let wheel = |x: f32, y: f32| ((x - 8.0).powi(2) + (y - y.clamp(4.2, 6.2)).powi(2)).sqrt() - 0.7;
         let pixels = (0..SIDE * SIDE).map(|i| {
             let (x, y) = (at(i % SIDE), at(i / SIDE));
-            ink.gamma_multiply((0.5 - outline(x, y).min(wheel(x, y)) * 2.0).clamp(0.0, 1.0))
+            ink.gamma_multiply((0.5 - far(x, y) * 2.0).clamp(0.0, 1.0))
         });
         let image = egui::ColorImage::new([SIDE, SIDE], pixels.collect());
-        let texture = ctx.load_texture("mouse-icon", image, TextureOptions::LINEAR);
+        let texture = ctx.load_texture(name, image, TextureOptions::LINEAR);
         ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
         texture
     });

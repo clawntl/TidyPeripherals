@@ -2,21 +2,18 @@
 
 //! OpenPeriph: a simple settings app for PC devices, for Windows and Linux. Supported: any QMK
 //! keyboard with VIA (keymap, macros, lighting), the CIY X78 keyboard (key remapping and
-//! lighting) and the Attack Shark R5 ULTRA mouse (DPI, polling, sensor, power).
+//! lighting), the Attack Shark R5 ULTRA mouse (DPI, polling, sensor, power) and monitors with DDC/CI.
 //! See docs/protocols/ for how the app talks to each.
 
 mod app;
 mod art;
 mod backdrop;
-// used from the next change on
-#[allow(dead_code)]
 mod ddc;
 mod device;
 mod drivers;
 mod hid;
 mod keycodes;
 mod look;
-#[allow(dead_code)]
 mod monitor;
 mod net;
 mod qmk;
@@ -27,7 +24,10 @@ mod usbfs;
 
 use std::time::Duration;
 
-const HELP: &str = "openperiph [--demo] [--look light|dark] [--no-update-check] [--find TEXT] [--page home|keys|lighting|colour|macros|settings|mouse|mouse-device|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
+/// The smallest window everything fits in.
+const SMALLEST: [f32; 2] = [1040.0, 680.0];
+
+const HELP: &str = "openperiph [--demo] [--look light|dark] [--small] [--no-update-check] [--find TEXT] [--page home|keys|lighting|colour|macros|settings|mouse|mouse-device|monitor|monitor-colour|monitor-setup|monitor-device|monitor-silent|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
 
 fn main() -> eframe::Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -43,10 +43,11 @@ fn main() -> eframe::Result<()> {
         }
     }
     let live = shot.is_none();
+    let small = args.iter().any(|a| a == "--small");
     let restart = app::Restart::default();
     let left = restart.clone();
     let result = tidy_app::Start::new("OpenPeriph", "openperiph")
-        .size([1240.0, 800.0], [1040.0, 680.0])
+        .size(if small { SMALLEST } else { [1240.0, 800.0] }, SMALLEST)
         .icon(include_bytes!("../assets/icons/openperiph.png"))
         .running("OpenPeriph.Running")
         .shot(shot)
@@ -72,6 +73,12 @@ mod tests {
         let files = [
             ("app.rs", include_str!("app.rs")),
             ("app/device.rs", include_str!("app/device.rs")),
+            ("app/display.rs", include_str!("app/display.rs")),
+            ("app/display/colour.rs", include_str!("app/display/colour.rs")),
+            ("app/display/controls.rs", include_str!("app/display/controls.rs")),
+            ("app/display/device.rs", include_str!("app/display/device.rs")),
+            ("app/display/picture.rs", include_str!("app/display/picture.rs")),
+            ("app/display/setup.rs", include_str!("app/display/setup.rs")),
             ("app/home.rs", include_str!("app/home.rs")),
             ("app/keys.rs", include_str!("app/keys.rs")),
             ("app/lighting.rs", include_str!("app/lighting.rs")),

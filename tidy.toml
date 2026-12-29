@@ -2,7 +2,7 @@
 # crates/tidy-pack/src/config.rs of https://github.com/clawntl/tidy-kit.
 name = "OpenPeriph"
 program = "openperiph"
-description = "Settings for keyboards and mice, without the vendor software"
+description = "Settings for keyboards, mice and monitors, without the vendor software"
 publisher = "clawntl"
 homepage = "https://github.com/clawntl/openperiph"
 license = "AGPL-3.0-only"

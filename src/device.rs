@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::hid;
 use crate::keycodes::KeyAction;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,6 +15,7 @@ pub enum DeviceKind {
     Mouse,
     #[allow(dead_code)]
     Headset,
+    Monitor,
 }
 
 impl DeviceKind {
@@ -22,6 +24,7 @@ impl DeviceKind {
             DeviceKind::Keyboard => "Keyboard",
             DeviceKind::Mouse => "Mouse",
             DeviceKind::Headset => "Headset",
+            DeviceKind::Monitor => "Monitor",
         }
     }
 }
@@ -34,6 +37,7 @@ pub struct DeviceInfo {
     pub name: String,
     pub maker: String,
     pub kind: DeviceKind,
+    /// USB ids, or for a monitor the maker and product numbers of its EDID.
     pub vendor_id: u16,
     pub product_id: u16,
 }
@@ -48,6 +52,8 @@ pub struct Capabilities {
     pub mouse: bool,
     /// A QMK keyboard with VIA: keymap, macros, lighting menus and settings pages of its own.
     pub qmk: bool,
+    /// Settings over DDC/CI, with pages of its own.
+    pub monitor: bool,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -228,6 +234,15 @@ pub trait Driver: Send + Sync {
     /// USB vendor and product ids the device may show up as (for Linux permissions).
     fn usb_ids(&self) -> Vec<(u16, u16)> {
         vec![(self.info().vendor_id, self.info().product_id)]
+    }
+    /// Whether it is plugged in but this user may not use it yet (Linux). By default: its hidraw node cannot be
+    /// opened.
+    fn needs_access(&self) -> bool {
+        self.usb_ids().iter().any(|&(v, p)| hid::collections(v, p).iter().any(hid::permission_problem))
+    }
+    /// The monitor side of the device, for monitors.
+    fn as_monitor(&self) -> Option<&crate::drivers::monitor::MonitorDriver> {
+        None
     }
     /// The QMK side of the device, for QMK keyboards.
     fn as_qmk(&self) -> Option<&crate::drivers::qmk::QmkDriver> {

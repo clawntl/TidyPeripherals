@@ -85,6 +85,7 @@ impl App {
         let t = Theme::of(ui.ctx());
         match kind {
             DeviceKind::Mouse => art::mouse_icon(ui.ctx(), if chosen { t.accent } else { t.text }),
+            DeviceKind::Monitor => art::monitor::icon(ui.ctx(), if chosen { t.accent } else { t.text }),
             _ => Glyph::Keyboard.into(),
         }
     }
@@ -212,22 +213,27 @@ impl App {
         tidy_ui::card(ui, None, |ui| {
             for i in 0..self.devices.len() {
                 let info = self.devices[i].driver.info().clone();
-                let demo = self.devices[i].driver.as_qmk().is_some_and(|q| q.demo);
-                let hint = format!("{}, {}, USB {:04X}:{:04X}{}", info.maker, self.kind_text(i), info.vendor_id, info.product_id, if demo { ", simulated" } else { "" });
+                let driver = &self.devices[i].driver;
+                let demo = driver.as_qmk().is_some_and(|q| q.demo) || driver.as_monitor().is_some_and(|m| m.demo.is_some());
+                let usb = if info.kind == DeviceKind::Monitor { String::new() } else { format!(", USB {:04X}:{:04X}", info.vendor_id, info.product_id) };
+                let hint = format!("{}, {}{usb}{}", info.maker, self.kind_text(i), if demo { ", simulated" } else { "" });
                 let (tone, state) = self.device_state(i);
-                self.supported_row(ui, Some(i), &info.name, &hint, |ui| look::chip(ui, state, if tone == Status::Good { Tone::Good } else { Tone::Dim }));
+                self.supported_row(ui, None, Some(i), &info.name, &hint, |ui| look::chip(ui, state, if tone == Status::Good { Tone::Good } else { Tone::Dim }));
                 tidy_ui::rule(ui);
             }
-            self.supported_row(ui, None, "Any other QMK keyboard with VIA", "Found when it is plugged in", |_| ());
+            self.supported_row(ui, Some(DeviceKind::Keyboard), None, "Any other QMK keyboard with VIA", "Found when it is plugged in", |_| ());
+            tidy_ui::rule(ui);
+            self.supported_row(ui, Some(DeviceKind::Monitor), None, "Any monitor with DDC/CI", "Found when it is connected. ASUS monitors have more settings", |_| ());
         });
         tidy_ui::note(ui, "Other QMK keyboards need their VIA definition for the keymap: import it on the keyboard's Device tab. Lighting and macros work without it.");
     }
 
-    fn supported_row<R>(&mut self, ui: &mut Ui, i: Option<usize>, name: &str, hint: &str, add: impl FnOnce(&mut Ui) -> R) {
+    fn supported_row<R>(&mut self, ui: &mut Ui, any: Option<DeviceKind>, i: Option<usize>, name: &str, hint: &str, add: impl FnOnce(&mut Ui) -> R) {
         ui.horizontal(|ui| {
             let (place, _) = ui.allocate_exact_size(egui::vec2(84.0, 50.0), egui::Sense::hover());
             match i {
                 Some(i) => self.device_art(ui, i, place.shrink(3.0), false),
+                None if any == Some(DeviceKind::Monitor) => art::monitor::front(ui.painter(), place.shrink(3.0)),
                 None => art::keyboard_art(ui.painter(), place.shrink(3.0), &art::generic_keys(), None, false),
             }
             ui.add_space(6.0);

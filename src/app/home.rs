@@ -76,6 +76,9 @@ impl App {
                 return (Status::Good, "New firmware available");
             }
         }
+        if d.monitor.as_ref().is_some_and(|m| m.trouble()) {
+            return (Status::Warning, "Does not answer");
+        }
         if d.receiver_only {
             return (Status::Warning, "Off or asleep: move it to wake it");
         }
@@ -91,7 +94,7 @@ impl App {
 
     pub(super) fn home_page(&mut self, ui: &mut Ui) {
         let there = self.visible_devices();
-        let hint = if there.is_empty() { "They show up here as soon as they are plugged in." } else { "Pick one to change its settings." };
+        let hint = if there.is_empty() { "They show up here as soon as they are connected." } else { "Pick one to change its settings." };
         tidy_ui::heading(ui, "Devices", hint);
         if there.is_empty() {
             return self.nothing_there(ui);
@@ -130,7 +133,7 @@ impl App {
                 art::mouse_art(ui.painter(), Rect::from_center_size(place.center() + vec2(185.0, 5.0), vec2(75.0, 130.0)));
             },
             |ui| {
-                tidy_ui::row(ui, "Plug in a keyboard or a mouse", "QMK keyboards with VIA, and a few others", |ui| {
+                tidy_ui::row(ui, "Connect a keyboard, a mouse or a monitor", "QMK keyboards with VIA, monitors with DDC/CI, and a few others", |ui| {
                     show = tidy_ui::button(ui, "Supported devices", Button::Normal).clicked();
                 });
             },
@@ -184,6 +187,9 @@ impl App {
         if caps.qmk {
             return self.qmk_tabs_available();
         }
+        if caps.monitor {
+            return self.monitor_tabs();
+        }
         let has =
             [(caps.key_remap, Tab::Keys, "Keys"), (caps.lighting, Tab::Lighting, "Lighting"), (caps.mouse, Tab::Mouse, "Performance"), (true, Tab::Settings, "Device")];
         has.into_iter().filter(|h| h.0).map(|h| (h.1, h.2)).collect()
@@ -210,7 +216,9 @@ impl App {
             tidy_ui::card(ui, None, |ui| firmware_progress(ui, &stage, done));
         }
         let qmk = self.device().qmk.is_some();
+        let monitor = self.device().monitor.is_some();
         tidy_ui::appear(ui, "tab", self.tab as u8, |ui| match (qmk, self.tab) {
+            (_, tab) if monitor => self.monitor_page(ui, tab),
             (true, tab) => self.qmk_page(ui, tab),
             (_, Tab::Keys) => self.keys_page(ui),
             (_, Tab::Lighting) => self.lighting_page(ui),
@@ -228,8 +236,9 @@ impl App {
         if d.needs_access {
             let hint = "Adds a udev rule so that you can use this device without root. It asks for your password.";
             if tidy_ui::button(ui, "Allow access", Button::Primary).on_hover_text(hint).clicked() {
+                let monitor = d.monitor.is_some();
                 let ids = d.driver.usb_ids();
-                self.off_thread(move || Msg::Access(hid::install_udev_rules(&ids)));
+                self.off_thread(move || Msg::Access(if monitor { hid::install_monitor_access() } else { hid::install_udev_rules(&ids) }, monitor));
             }
             look::state(ui, "Linux needs your permission to use this device", t.warning);
             return;
@@ -249,6 +258,11 @@ impl App {
                     self.fw_popup = Some(self.selected);
                 }
             }
+            look::state(ui, words, colour);
+            return;
+        }
+        if let Some(m) = &d.monitor {
+            let (words, colour) = if m.trouble() { ("Does not answer", t.warning) } else { ("Saved on the monitor as you go", t.good) };
             look::state(ui, words, colour);
             return;
         }
@@ -282,6 +296,8 @@ impl App {
             art::photo(ui.painter(), rect, &texture);
         } else if info.kind == DeviceKind::Mouse {
             art::mouse_art(ui.painter(), rect);
+        } else if info.kind == DeviceKind::Monitor {
+            art::monitor::front(ui.painter(), rect);
         } else {
             let (keys, glow) = self.keyboard_keys(i);
             art::keyboard_art(ui.painter(), rect, &keys, glow, legends);

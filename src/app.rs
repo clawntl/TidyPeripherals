@@ -1,6 +1,7 @@
 //! The window's state, and what comes back from the devices. The pages are in the files next to this one.
 
 mod device;
+mod display;
 mod home;
 mod keys;
 mod lighting;
@@ -23,7 +24,7 @@ use tidy_update_ui::Updates;
 use crate::backdrop::Backdrop;
 use crate::device::{Driver, KeySettings, LightingState, MouseState, MouseStatus, Presence};
 use crate::settings::{self, Look, Settings};
-use crate::{drivers, hid, qmk, store};
+use crate::{ddc, drivers, hid, monitor, qmk, store};
 
 /// How often plugged-in devices are looked for.
 const DETECT_EVERY: Duration = Duration::from_millis(1500);
@@ -43,6 +44,10 @@ enum Tab {
     Lighting,
     Mouse,
     Macros,
+    Picture,
+    Colour,
+    Setup,
+    /// Called "Device".
     Settings,
 }
 
@@ -53,7 +58,11 @@ enum Msg {
     Discovered(Vec<hid::Collection>),
     Qmk(usize, qmk::Event),
     Firmware(usize, pages::FwMsg),
-    Access(Result<(), String>),
+    /// Monitors that are connected.
+    Monitors(Vec<ddc::Found>),
+    Monitor(usize, monitor::Event),
+    /// Permission was asked for (Linux); `true` for a monitor.
+    Access(Result<(), String>, bool),
     Lighting(usize, Result<LightingState, String>),
     /// A mouse profile read; `true` when it replaces unsent edits (the person picked another profile).
     MouseRead(usize, Result<(MouseState, MouseStatus), String>, bool),
@@ -80,14 +89,18 @@ struct DeviceEntry {
     /// (Windows sometimes leaves a device out of one listing).
     missed: u8,
     qmk: Option<pages::QmkState>,
+    monitor: Option<display::MonitorState>,
 }
 
 impl DeviceEntry {
     fn new(driver: Arc<dyn Driver>) -> DeviceEntry {
-        let saved = store::load(&driver.info().id);
+        let caps = driver.capabilities();
+        // a monitor keeps its settings itself
+        let saved = if caps.monitor { store::Saved::default() } else { store::load(&driver.info().id) };
         let lighting = saved.lighting.clone().unwrap_or_else(|| driver.default_lighting());
         let mouse = saved.mouse.clone().or_else(|| driver.default_mouse());
-        let qmk = driver.capabilities().qmk.then(pages::QmkState::default);
+        let qmk = caps.qmk.then(pages::QmkState::default);
+        let monitor = caps.monitor.then(display::MonitorState::default);
         DeviceEntry {
             driver,
             connected: None,
@@ -103,6 +116,7 @@ impl DeviceEntry {
             receiver_only: false,
             missed: 0,
             qmk,
+            monitor,
         }
     }
 
@@ -145,6 +159,8 @@ pub struct App {
     last_detect: Option<Instant>,
     detecting: bool,
     discovering: bool,
+    /// The page that was open, with the window in front, when a monitor was last read again.
+    last_open: Option<(usize, Tab)>,
     /// Checks only: a device shown as plugged in.
     force_connected: Option<usize>,
     /// Ask about new firmware for this device (once per run).
@@ -172,10 +188,12 @@ impl App {
         let demo = flag("--demo");
         if demo {
             devices.push(DeviceEntry::new(pages::demo_driver()));
+            devices.extend(display::demo_drivers(value("--page").as_deref() == Some("monitor-silent")).into_iter().map(DeviceEntry::new));
         }
         let page = value("--page").unwrap_or_default();
         // With --demo, pages open on the simulated QMK keyboard.
-        let first = if demo { devices.len() - 1 } else { 0 };
+        let first = devices.iter().position(|d| d.driver.as_qmk().is_some_and(|q| q.demo)).unwrap_or(0);
+        let monitor = || devices.iter().position(|d| d.driver.as_monitor().is_some()).unwrap_or(0);
         let mouse = || devices.iter().position(|d| d.driver.capabilities().mouse).unwrap_or(0);
         let keyboard = || devices.iter().position(|d| d.driver.capabilities().key_remap && !d.driver.capabilities().qmk).unwrap_or(0);
         let (selected, tab) = match page.as_str() {
@@ -185,6 +203,10 @@ impl App {
             "x78-lighting" | "x78-any" => (keyboard(), Tab::Lighting),
             "lighting" | "colour" => (first, Tab::Lighting),
             "macros" => (first, Tab::Macros),
+            "monitor" | "monitor-silent" => (monitor(), Tab::Picture),
+            "monitor-colour" => (monitor(), Tab::Colour),
+            "monitor-setup" => (monitor(), Tab::Setup),
+            "monitor-device" => (monitor(), Tab::Settings),
             "settings" | "update" | "flashing" | "fw-replug" => (first, Tab::Settings),
             _ => (first, Tab::Keys),
         };
@@ -229,6 +251,7 @@ impl App {
             last_detect: None,
             detecting: false,
             discovering: false,
+            last_open: None,
             force_connected,
             fw_popup: None,
             confirm: None,
@@ -248,10 +271,15 @@ impl App {
                     // it counts as unplugged: dropping it means dropping its connection and
                     // reading it all again ("can't read" for a moment)
                     let updating = d.qmk.as_ref().is_some_and(|q| q.flashing() || q.awaiting_replug());
+                    // a monitor goes away for a moment too when its mode changes
+                    let patience = match &d.monitor {
+                        Some(m) => m.patience(),
+                        None => u8::from(d.qmk.is_some() && !updating),
+                    };
                     if c {
                         d.missed = 0;
-                    } else if was == Some(true) && d.qmk.is_some() && !updating && d.missed == 0 {
-                        d.missed = 1;
+                    } else if was == Some(true) && d.missed < patience {
+                        d.missed += 1;
                         c = true;
                     }
                     let was_receiver_only = d.receiver_only;
@@ -264,6 +292,14 @@ impl App {
                         if was == Some(true) && !c {
                             let name = d.driver.info().name.clone();
                             self.set_status(format!("{name} was unplugged."), false);
+                        }
+                        continue;
+                    }
+                    if d.monitor.is_some() {
+                        self.monitor_connection_changed(i, ctx);
+                        if was == Some(true) && !c {
+                            let name = self.devices[i].driver.info().name.clone();
+                            self.set_status(format!("{name} was disconnected."), false);
                         }
                         continue;
                     }
@@ -336,9 +372,15 @@ impl App {
                     self.discovering = false;
                     self.add_discovered(found);
                 }
+                Msg::Monitors(found) => self.add_monitors(found),
+                Msg::Monitor(i, e) => self.monitor_event(i, e),
                 Msg::Qmk(i, e) => self.qmk_event(i, e),
                 Msg::Firmware(i, m) => self.firmware_msg(i, m),
-                Msg::Access(r) => match r {
+                Msg::Access(r, monitor) => match r {
+                    Ok(()) if monitor => {
+                        self.set_status("Access granted.".into(), true);
+                        self.last_detect = None;
+                    }
                     Ok(()) => self.set_status("Access granted. Unplug the device and plug it back in.".into(), true),
                     Err(e) => self.set_status(e, false),
                 },
@@ -376,7 +418,7 @@ impl App {
                 let ctx = ctx.clone();
                 std::thread::spawn(move || {
                     let presence = driver.presence();
-                    let access = presence != Presence::Absent && needs_access(&driver.usb_ids());
+                    let access = presence != Presence::Absent && driver.needs_access();
                     let _ = tx.send(Msg::Detected(i, presence, access));
                     ctx.request_repaint();
                 });
@@ -397,6 +439,7 @@ impl App {
                 let tx = self.tx.clone();
                 let ctx = ctx.clone();
                 std::thread::spawn(move || {
+                    let _ = tx.send(Msg::Monitors(ddc::find()));
                     let _ = tx.send(Msg::Discovered(qmk::scan()));
                     ctx.request_repaint();
                 });
@@ -474,12 +517,16 @@ impl App {
             self.qmk_fix_tab();
             return;
         }
+        if caps.monitor {
+            self.monitor_fix_tab();
+            return;
+        }
         let ok = match self.tab {
             Tab::Keys => caps.key_remap,
             Tab::Lighting => caps.lighting,
             Tab::Mouse => caps.mouse,
             Tab::Settings => true,
-            Tab::Macros => false,
+            _ => false,
         };
         if !ok {
             self.tab = if caps.key_remap {
@@ -518,6 +565,7 @@ impl eframe::App for App {
         if self.view == View::Device && d.connected == Some(false) && !d.receiver_only && !updating {
             self.view = View::Home;
         }
+        self.monitor_look_again(&ctx);
         self.frame(ui);
         self.dialogs(ui);
     }
@@ -525,9 +573,4 @@ impl eframe::App for App {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_settings();
     }
-}
-
-/// On Linux: a device of these ids is plugged in but its hidraw node can't be opened.
-fn needs_access(ids: &[(u16, u16)]) -> bool {
-    ids.iter().any(|&(v, p)| hid::collections(v, p).iter().any(hid::permission_problem))
 }

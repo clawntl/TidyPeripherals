@@ -47,6 +47,8 @@ pub struct Fake {
     /// Every so many answers, one is lost.
     pub lose: Option<u32>,
     calls: u32,
+    /// DDC/CI is switched off in its menu.
+    pub silent: bool,
     /// Answers a question about a code it does not have with what it said last, as the XG27ACSR does.
     pub echoes: bool,
     said: Vcp,
@@ -81,6 +83,7 @@ impl Fake {
             away: 0,
             lose: None,
             calls: 0,
+            silent: false,
             echoes: false,
             said: Vcp::default(),
             stubborn: Vec::new(),
@@ -104,6 +107,7 @@ impl Fake {
     }
 
     /// Without a capabilities string, as some monitors are.
+    #[cfg(test)]
     pub fn without_capabilities(mut self) -> Fake {
         self.raw = None;
         self
@@ -114,6 +118,7 @@ impl Fake {
     }
 
     /// As if done in the monitor's own menu.
+    #[cfg(test)]
     pub fn put(&mut self, code: u8, current: u16, max: u16) {
         self.values.insert(code, Vcp { current, max });
         self.settle();
@@ -298,6 +303,9 @@ pub fn connect(fake: &Shared) -> Connect {
     let shared = fake.clone();
     Box::new(move || {
         let mut fake = shared.lock().unwrap();
+        if fake.silent {
+            return Err(super::NO_ANSWER.into());
+        }
         if fake.away > 0 {
             fake.away -= 1;
             return Err("The monitor is not connected.".into());

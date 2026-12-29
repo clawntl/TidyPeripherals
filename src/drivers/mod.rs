@@ -1,10 +1,12 @@
 //! Every supported device. To add hardware from another maker, write a driver that implements
 //! `device::Driver` (see `ciy_x78` for a keyboard and `attack_shark_r5` for a mouse) and add it
 //! to the list below. QMK keyboards with VIA need no driver of their own: `qmk` covers them all,
-//! and keyboards with a bundled VIA definition are listed even while unplugged.
+//! and keyboards with a bundled VIA definition are listed even while unplugged. Monitors are found while
+//! running too, by `monitor`.
 
 mod attack_shark_r5;
 mod ciy_x78;
+pub mod monitor;
 pub mod qmk;
 
 use std::sync::Arc;

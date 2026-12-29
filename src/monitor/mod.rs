@@ -6,6 +6,8 @@
 //! (github.com/feffelicious/display-toolkit, MIT, © 2026 Feffelicious and contributors). See docs/third-party.md.
 
 pub mod demo;
+// all of it is used once the ASUS settings are in
+#[allow(dead_code)]
 pub mod feature;
 pub mod standard;
 
@@ -50,7 +52,7 @@ impl Model {
     /// The monitor's settings from its capabilities.
     fn new(edid: &Edid, caps: Capabilities, firmware: Option<Vcp>) -> Model {
         Model {
-            name: edid.name.clone(),
+            name: if edid.name.is_empty() { caps.model().unwrap_or_default().into() } else { edid.name.clone() },
             maker: crate::ddc::edid::maker_name(edid.maker),
             firmware: firmware.map(|f| format!("{}.{}", f.current >> 8, f.current & 0xFF)),
             features: standard::FEATURES.iter().filter(|f| f.offered(&caps)).collect(),
@@ -87,19 +89,19 @@ impl Reading {
 pub struct Snapshot {
     pub model: Arc<Model>,
     values: BTreeMap<u8, Reading>,
-    /// The last maximum of a code while its settings were not locked.
-    tops: BTreeMap<u8, u16>,
+    /// The last answer of a code while its settings were not locked.
+    open: BTreeMap<u8, Vcp>,
 }
 
 impl Snapshot {
     pub fn new(model: Arc<Model>) -> Snapshot {
-        Snapshot { model, values: BTreeMap::new(), tops: BTreeMap::new() }
+        Snapshot { model, values: BTreeMap::new(), open: BTreeMap::new() }
     }
 
     pub fn put(&mut self, code: u8, reading: Reading) {
         if let Reading::Got(v) = reading {
             if v.max != 0 && v.max & 0xFF != 0xFE && v.max >> 8 != 0xFE {
-                self.tops.insert(code, v.max);
+                self.open.insert(code, v);
             }
         }
         self.values.insert(code, reading);
@@ -122,6 +124,15 @@ impl Snapshot {
         self.state(self.model.feature(id)?).value()
     }
 
+    /// The value to show: the one from before while it is locked.
+    pub fn last(&self, f: &Feature) -> Option<u16> {
+        match self.state(f) {
+            State::Value(v) => Some(v),
+            State::Locked => Some(self.open.get(&f.code).map_or(0, |o| f.part_of(o.current))),
+            _ => None,
+        }
+    }
+
     /// Why a setting cannot be changed now: because it says so itself, or because of another one.
     pub fn lock(&self, f: &Feature) -> Option<Lock> {
         (self.model.locks)(self, f).or_else(|| (self.state(f) == State::Locked).then_some(Lock { by: "", show: "" }))
@@ -129,11 +140,11 @@ impl Snapshot {
 
     /// The largest value of a range, also while it is locked.
     pub fn top(&self, f: &Feature) -> u16 {
-        f.part_of(self.tops.get(&f.code).copied().or(self.vcp(f.code).map(|v| v.max)).unwrap_or(0))
+        f.part_of(self.open.get(&f.code).copied().or(self.vcp(f.code)).unwrap_or_default().max)
     }
 
     pub fn options(&self, f: &Feature) -> Vec<(u16, String)> {
-        let now = self.vcp(f.code).map(|v| Vcp { current: v.current, max: self.tops.get(&f.code).copied().unwrap_or(v.max) });
+        let now = self.vcp(f.code).map(|v| Vcp { current: v.current, max: self.open.get(&f.code).map_or(v.max, |o| o.max) });
         f.options(&self.model.caps, now)
     }
 

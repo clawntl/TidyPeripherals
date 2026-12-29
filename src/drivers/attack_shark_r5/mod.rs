@@ -234,7 +234,7 @@ impl Driver for AttackSharkR5 {
     }
 
     fn capabilities(&self) -> Capabilities {
-        Capabilities { key_remap: false, fn_layer: false, lighting: false, mouse: true, qmk: false }
+        Capabilities { mouse: true, ..Default::default() }
     }
 
     fn detect(&self) -> bool {
