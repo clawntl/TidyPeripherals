@@ -5,6 +5,8 @@ turns that heading into the new version, and the section becomes the release not
 
 ## Unreleased
 
+## v0.7.0 (2026-12-29)
+
 - New: **monitors.** Brightness, contrast, colour, input, volume and more on any monitor with DDC/CI, through the video
   cable. Changes are made at once and kept by the monitor.
 - **ASUS gaming monitors:** also GameVisual, colour space, gamma, variable refresh rate, ELMB, overdrive, crosshair,
