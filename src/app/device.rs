@@ -20,7 +20,10 @@ pub enum Danger {
     /// An action of a monitor.
     Monitor(&'static str),
     /// Another input of a monitor.
-    Input(u16),
+    /// A value of a setting that takes the picture away from this PC, or something else with it.
+    Choose(&'static str, u16),
+    /// A setting that is known from one source only, and the value to try.
+    Try(&'static str, u16),
 }
 
 impl Danger {
@@ -41,7 +44,10 @@ impl Danger {
                 ("Reset this picture mode?", "Its own settings go back to how the monitor came. The other modes stay as they are.", "Reset it")
             }
             Danger::Monitor(_) => ("Reset the monitor?", "Every setting goes back to how the monitor came, also those that are only in its own menu.", "Reset it"),
-            Danger::Input(_) => ("Switch to another input?", "The picture of this PC goes away. The monitor's own buttons bring it back.", "Switch"),
+            Danger::Try(..) => {
+                ("Try this setting?", "It is known from one source only. It is changed once and read back, and then you say whether the monitor did it.", "Try it")
+            }
+            Danger::Choose(..) => ("Switch to another input?", "The picture of this PC goes away. The monitor's own buttons bring it back.", "Switch"),
         }
     }
 }
@@ -321,9 +327,16 @@ impl App {
         }
         let Some(danger) = self.confirm else { return };
         let (title, text, button) = danger.texts();
+        let change = match danger {
+            Danger::Try(id, to) => self.device().monitor.as_ref().and_then(|m| m.names_change(id, to)),
+            _ => None,
+        };
         let mut open = true;
         let answer = tidy_ui::dialog(ui, title, 380.0, &mut open, |ui| {
             tidy_ui::note(ui, text);
+            if let Some(change) = &change {
+                look::text(ui, change, Tone::Plain);
+            }
             answers(ui, |ui| look::danger(ui, true, button).clicked(), "Cancel")
         });
         if !open || answer.flatten().is_some() {
@@ -341,7 +354,8 @@ impl App {
         if let Some(m) = self.devices[i].monitor.as_mut() {
             match danger {
                 Danger::Monitor(id) => m.act(id),
-                Danger::Input(value) => m.set("input", value),
+                Danger::Choose(id, value) => m.set(id, value),
+                Danger::Try(id, value) => m.try_out(id, value),
                 _ => {}
             }
             return;
@@ -357,7 +371,7 @@ impl App {
                 }
             }
             Danger::Bootloader => q.send(Job::Bootloader(super::pages::bootloader_fallback(info.vendor_id, info.product_id))),
-            Danger::Monitor(_) | Danger::Input(_) => {}
+            Danger::Monitor(_) | Danger::Choose(..) | Danger::Try(..) => {}
         }
     }
 

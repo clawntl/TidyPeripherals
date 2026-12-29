@@ -11,9 +11,10 @@ pub mod demo;
 #[allow(dead_code)]
 pub mod feature;
 pub mod frames;
+pub mod samples;
 pub mod standard;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,10 +25,7 @@ use crate::ddc::{Clock, Ddc, Line, Trouble, Vcp};
 use crate::store;
 pub use frames::Frames;
 
-use feature::{After, Feature, Lock, Settle, Shape, State};
-
-/// These only take commands and never answer: they are not read.
-pub const COMMANDS_ONLY: [u8; 3] = [0xE8, 0xEB, 0xEC];
+use feature::{After, Feature, Lock, Settle, Shape, State, Status};
 
 pub const NO_ANSWER: &str = "This monitor does not answer. Turn on DDC/CI in its menu, and close other monitor apps.";
 
@@ -58,7 +56,7 @@ impl Model {
     /// The monitor's settings from its capabilities, and for one of ASUS's from the table it uses.
     fn new(edid: &Edid, caps: Capabilities, firmware: Option<Vcp>, table: Option<Vcp>) -> Model {
         let name = if edid.name.is_empty() { caps.model().unwrap_or_default().into() } else { edid.name.clone() };
-        let asus = if edid.maker == asus::MAKER { asus::kind(&name, table) } else { None };
+        let asus = if edid.maker == asus::MAKER { asus::kind(&name, table, &caps) } else { None };
         Model {
             maker: crate::ddc::edid::maker_name(edid.maker),
             firmware: firmware.map(|f| if edid.maker == asus::MAKER { asus::firmware(f) } else { format!("{}.{}", f.current >> 8, f.current & 0xFF) }),
@@ -103,11 +101,13 @@ pub struct Snapshot {
     values: BTreeMap<u8, Reading>,
     /// The last answer of a code while its settings were not locked.
     open: BTreeMap<u8, Vcp>,
+    /// The settings known from one source that the person has tried on this model and kept.
+    pub tried: BTreeSet<String>,
 }
 
 impl Snapshot {
     pub fn new(model: Arc<Model>) -> Snapshot {
-        Snapshot { model, values: BTreeMap::new(), open: BTreeMap::new() }
+        Snapshot { model, values: BTreeMap::new(), open: BTreeMap::new(), tried: BTreeSet::new() }
     }
 
     pub fn put(&mut self, code: u8, reading: Reading) {
@@ -150,6 +150,49 @@ impl Snapshot {
         (self.model.locks)(self, f).or_else(|| (self.state(f) == State::Locked).then_some(Lock { by: "", show: "" }))
     }
 
+    /// Whether it has to be tried on this model before it can be used.
+    pub fn untried(&self, f: &Feature) -> bool {
+        f.status == Status::OneSource && !self.tried.contains(f.id)
+    }
+
+    /// Another value of a setting, to see whether it does what it should.
+    pub fn trial(&self, f: &Feature) -> Option<u16> {
+        let now = self.state(f).value()?;
+        match f.shape {
+            Shape::Switch { off, on } => Some(if now == on { off } else { on }),
+            Shape::Choice { .. } => {
+                let all = self.options(f);
+                let at = all.iter().position(|(v, _)| *v == now).map_or(0, |i| i + 1);
+                all.get(at).or(all.first()).map(|(v, _)| *v).filter(|v| *v != now)
+            }
+            Shape::Range { .. } => {
+                let (top, step) = (self.top(f), f.slider_step(&self.model.caps).max(1));
+                // enough to be seen
+                let by = (top / 4 / step).max(1) * step;
+                now.checked_add(by).filter(|v| *v <= top).or(now.checked_sub(by))
+            }
+            _ => None,
+        }
+    }
+
+    /// How many times as large the monitor's menu shows this setting.
+    pub fn times(&self, f: &Feature) -> u16 {
+        let top = self.top(f);
+        if top > 0 && top <= f.times.1 {
+            f.times.0
+        } else {
+            1
+        }
+    }
+
+    /// A value in the words of the monitor's menu.
+    pub fn called(&self, f: &Feature, value: u16) -> String {
+        match f.shape {
+            Shape::Range { .. } => (value * self.times(f)).to_string(),
+            _ => f.called(value),
+        }
+    }
+
     /// The largest value of a range, also while it is locked.
     pub fn top(&self, f: &Feature) -> u16 {
         f.part_of(self.open.get(&f.code).copied().or(self.vcp(f.code)).unwrap_or_default().max)
@@ -182,6 +225,16 @@ pub enum Job {
         id: &'static str,
         value: u16,
     },
+    /// Changes a setting that was not used on this model yet, once.
+    Try {
+        id: &'static str,
+        value: u16,
+    },
+    /// It did what it should, so it can be used from now on. Or not: then its old value is put back.
+    Verdict {
+        id: &'static str,
+        good: bool,
+    },
     /// Variable refresh rate, ELMB, or neither.
     Frames(Frames),
     /// Every advertised code with its value, as text to send to someone.
@@ -204,7 +257,7 @@ pub struct Change {
 
 pub enum Event {
     /// What the monitor has. The values follow.
-    Ready(Arc<Model>),
+    Ready(Arc<Model>, BTreeSet<String>),
     Read(u8, Reading),
     /// Everything was read, or nothing could be.
     Loaded(Result<(), String>),
@@ -212,6 +265,16 @@ pub enum Event {
     Set {
         id: &'static str,
         value: u16,
+        result: Result<(), String>,
+    },
+    /// It was tried: the value it had, or why it did not work.
+    Tried {
+        id: &'static str,
+        result: Result<u16, String>,
+    },
+    Verdict {
+        id: &'static str,
+        good: bool,
         result: Result<(), String>,
     },
     Frames(Result<(), String>),
@@ -257,6 +320,8 @@ struct Worker<N: Fn(Event)> {
     baseline: Option<BTreeMap<u8, Vcp>>,
     /// The last level of ELMB that was on.
     clarity: Option<u16>,
+    /// The setting that is being tried, and the value it had.
+    trial: Option<(&'static str, u16)>,
     /// The window has let go of the monitor.
     left: bool,
 }
@@ -264,7 +329,7 @@ struct Worker<N: Fn(Event)> {
 impl<N: Fn(Event)> Worker<N> {
     fn new(start: Start, rx: Receiver<Job>, notify: N) -> Worker<N> {
         let (jobs, reads) = (VecDeque::new(), VecDeque::new());
-        Worker { start, rx, notify, line: None, seen: None, jobs, reads, loading: false, silent: 0, baseline: None, clarity: None, left: false }
+        Worker { start, rx, notify, line: None, seen: None, jobs, reads, loading: false, silent: 0, baseline: None, clarity: None, trial: None, left: false }
     }
 
     /// Waits for something to do. False when nothing will come any more.
@@ -377,6 +442,14 @@ impl<N: Fn(Event)> Worker<N> {
             Job::Set { id, value } => {
                 let result = self.set(id, value);
                 (self.notify)(Event::Set { id, value, result });
+            }
+            Job::Try { id, value } => {
+                let result = self.try_out(id, value);
+                (self.notify)(Event::Tried { id, result });
+            }
+            Job::Verdict { id, good } => {
+                let result = self.verdict(id, good);
+                (self.notify)(Event::Verdict { id, good, result });
             }
             Job::Frames(to) => {
                 let result = self.frames(to);
@@ -495,7 +568,10 @@ impl<N: Fn(Event)> Worker<N> {
             self.clarity = store::monitors().clarity.get(&self.start.edid.key()).copied();
         }
         let model = Arc::new(Model::new(&self.start.edid, caps, firmware, table));
-        let seen = Snapshot::new(model.clone());
+        let mut seen = Snapshot::new(model.clone());
+        if self.start.remember {
+            seen.tried = store::monitors().tried.get(&model.name).cloned().unwrap_or_default();
+        }
         self.loading = true;
         for code in seen.codes() {
             if !self.reads.contains(&code) {
@@ -504,7 +580,7 @@ impl<N: Fn(Event)> Worker<N> {
         }
         self.reads.retain(|c| model.caps.has(*c));
         self.seen = Some(seen);
-        (self.notify)(Event::Ready(model));
+        (self.notify)(Event::Ready(model, self.seen.as_ref().map(|s| s.tried.clone()).unwrap_or_default()));
         Ok(())
     }
 
@@ -565,6 +641,40 @@ impl<N: Fn(Event)> Worker<N> {
 
     fn set(&mut self, id: &'static str, value: u16) -> Result<(), String> {
         let f = self.feature(id).ok_or("This monitor does not have that setting.")?;
+        if self.seen.as_ref().is_none_or(|s| s.untried(f)) {
+            return Err("It has to be tried first.".into());
+        }
+        self.change(f, value)
+    }
+
+    /// Changes a setting of which only one source is known. The person has said yes to this one change.
+    fn try_out(&mut self, id: &'static str, value: u16) -> Result<u16, String> {
+        let f = self.feature(id).ok_or("This monitor does not have that setting.")?;
+        let was = self.fresh(f.code)?;
+        let State::Value(was) = f.state(was) else { return Err("The monitor does not let this be changed now.".into()) };
+        self.change(f, value)?;
+        self.trial = Some((id, was));
+        Ok(was)
+    }
+
+    fn verdict(&mut self, id: &'static str, good: bool) -> Result<(), String> {
+        let (_, was) = self.trial.take().filter(|t| t.0 == id).ok_or("It was not tried.")?;
+        let f = self.feature(id).ok_or("This monitor does not have that setting.")?;
+        if !good {
+            return self.change(f, was);
+        }
+        let Some(seen) = self.seen.as_mut() else { return Err(NO_ANSWER.into()) };
+        seen.tried.insert(id.into());
+        if self.start.remember {
+            let name = seen.model.name.clone();
+            store::remember_monitor(|m| {
+                m.tried.entry(name).or_default().insert(id.into());
+            });
+        }
+        Ok(())
+    }
+
+    fn change(&mut self, f: &'static Feature, value: u16) -> Result<(), String> {
         let unread = self.seen.as_ref().is_some_and(|s| s.vcp(f.code).is_none());
         let now = if f.shared || (unread && !matches!(f.shape, Shape::Action(_))) { self.fresh(f.code)?.current } else { 0 };
         let seen = self.seen.as_ref().ok_or(NO_ANSWER)?;
@@ -604,16 +714,21 @@ impl<N: Fn(Event)> Worker<N> {
             }
         }
         Err(match last.vcp().map(|v| f.state(v)) {
-            Some(State::Value(kept)) => format!("The monitor kept {}.", f.called(kept)),
+            Some(State::Value(kept)) => format!("The monitor kept {}.", self.kept(f, kept)),
             Some(_) => "The monitor does not let this be changed now.".into(),
             None => "It was sent, but the monitor did not answer.".into(),
         })
     }
 
+    fn kept(&self, f: &Feature, value: u16) -> String {
+        self.seen.as_ref().map_or_else(|| f.called(value), |s| s.called(f, value))
+    }
+
     /// The monitor may be gone for some seconds, and its connection dies with it.
     fn check_mode(&mut self, f: &'static Feature, value: u16) -> Result<(), String> {
-        self.until(f.code, |v| f.part_of(v.current) == value && !matches!(f.state(v), State::Locked)).map(|_| ()).map_err(|last| match last.map(|v| f.state(v)) {
-            Some(State::Value(kept)) => format!("The monitor kept {}.", f.called(kept)),
+        let last = self.until(f.code, |v| f.part_of(v.current) == value && !matches!(f.state(v), State::Locked));
+        last.map(|_| ()).map_err(|last| match last.map(|v| f.state(v)) {
+            Some(State::Value(kept)) => format!("The monitor kept {}.", self.kept(f, kept)),
             Some(_) => "The monitor does not let this be changed now.".into(),
             None => "The monitor has not come back yet.".into(),
         })
@@ -659,7 +774,7 @@ impl<N: Fn(Event)> Worker<N> {
     /// Every advertised code that answers.
     fn everything(&mut self) -> BTreeMap<u8, Vcp> {
         let Some(seen) = self.seen.as_ref() else { return BTreeMap::new() };
-        let codes: Vec<u8> = seen.model.caps.codes().filter(|c| !COMMANDS_ONLY.contains(c)).collect();
+        let codes: Vec<u8> = seen.model.caps.codes().filter(|c| !asus::commands(seen.model.asus).contains(c)).collect();
         codes.into_iter().filter_map(|c| Some((c, self.get(c).ok()?))).collect()
     }
 
@@ -672,7 +787,7 @@ impl<N: Fn(Event)> Worker<N> {
         let mut out = format!("{} {} ({} {:04X})\n", m.maker, m.name, edid.letters(), edid.product);
         out += &format!("Firmware: {}\n", m.firmware.as_deref().unwrap_or("not known"));
         if let Some(kind) = m.asus {
-            out += &format!("Settings: {:?}, {} table\n", kind.line, if kind.new_table { "newer" } else { "older" });
+            out += &format!("Settings: {:?}, {} table\n", kind.line, format!("{:?}", kind.table).to_lowercase());
         }
         out += &format!("OpenPeriph {}, {}\n\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
         out += if m.caps.raw.is_empty() { "The monitor gives no capabilities string. These codes answered:" } else { &m.caps.raw };
@@ -681,7 +796,7 @@ impl<N: Fn(Event)> Worker<N> {
             let names: Vec<&str> = m.features.iter().filter(|f| f.code == code).map(|f| f.name).collect();
             let value = match values.get(&code) {
                 Some(v) => format!("{:04X}/{:04X}", v.current, v.max),
-                None if COMMANDS_ONLY.contains(&code) => "not read ".into(),
+                None if asus::commands(m.asus).contains(&code) => "not read ".into(),
                 None => "no answer".into(),
             };
             out += format!("{code:02X}    {value}  {}", names.join(", ")).trim_end();

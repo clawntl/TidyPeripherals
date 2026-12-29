@@ -29,6 +29,9 @@ struct Shown {
     minutes: String,
     alignment: bool,
     sniper: bool,
+    /// Where they are, if the monitor says so.
+    cross_at: Option<(f32, f32)>,
+    counter_at: Option<(f32, f32)>,
 }
 
 fn draw(ui: &mut Ui, area: Rect, s: &Shown) {
@@ -38,6 +41,8 @@ fn draw(ui: &mut Ui, area: Rect, s: &Shown) {
         minutes: if s.minutes == "Off" { "" } else { &s.minutes },
         alignment: s.alignment,
         sniper: s.sniper,
+        cross_at: s.cross_at,
+        counter_at: s.counter_at,
     };
     let picture = art::overlays(ui.painter(), area.shrink(8.0).with_max_y(area.bottom() - 34.0), &on);
     let line = Rect::from_min_size(picture.left_bottom() + vec2(0.0, 8.0), vec2(picture.width(), 20.0));
@@ -53,6 +58,9 @@ fn draw(ui: &mut Ui, area: Rect, s: &Shown) {
     let said = if said.is_empty() { "nothing".into() } else { said.join(", ") };
     let response = ui.interact(picture, ui.scope_id().with("screen"), Sense::hover());
     response.widget_info(|| WidgetInfo::labeled(Role::Image, true, format!("The screen with {said} over it")));
+    if s.cross_at.is_some() {
+        return;
+    }
     ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(line), |ui| {
         ui.vertical_centered(|ui| look::small(ui, "Where they are on the monitor cannot be read", Tone::Dim));
     });
@@ -61,12 +69,18 @@ fn draw(ui: &mut Ui, area: Rect, s: &Shown) {
 impl MonitorState {
     fn overlay_state(&self) -> Shown {
         let on = |id: &str| self.value(id) == Some(1);
+        let part = |id: &str| {
+            let (f, snap) = (self.feature(id)?, self.snap.as_ref()?);
+            Some(f32::from(self.value(id)?) / f32::from(snap.top(f).max(1)))
+        };
         Shown {
             crosshair: self.words("crosshair"),
             counter: self.value("fps").unwrap_or(0),
             minutes: self.words("timer"),
             alignment: on("alignment"),
             sniper: on("sniper"),
+            cross_at: part("crosshair-x").zip(part("crosshair-y")),
+            counter_at: part("counter-x").zip(part("counter-y")),
         }
     }
 
@@ -81,7 +95,10 @@ impl MonitorState {
             }
             tidy_ui::title(ui, c.title);
             match c.title {
-                "Crosshair" => self.crosshairs(ui),
+                "Crosshair" => {
+                    self.crosshairs(ui);
+                    self.settings(ui, &c.ids[1..]);
+                }
                 _ => self.settings(ui, c.ids),
             }
         }
@@ -106,8 +123,9 @@ impl MonitorState {
         ui.add_enabled_ui(lock.is_none(), |ui| {
             let gap = 6.0;
             ui.spacing_mut().item_spacing = vec2(gap, gap);
-            let side = ((ui.available_width() - 4.0 * gap) / 5.0).floor();
-            for line in options.chunks(5) {
+            let columns = if options.len() > 10 { 6 } else { 5 };
+            let side = ((ui.available_width() - (columns - 1) as f32 * gap) / columns as f32).floor();
+            for line in options.chunks(columns) {
                 ui.horizontal(|ui| {
                     for (value, name) in line {
                         let draw = |ui: &Ui, area: Rect| art::crosshair_tile(ui.painter(), area, name);

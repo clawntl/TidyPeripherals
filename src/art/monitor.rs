@@ -374,6 +374,9 @@ pub struct Overlays<'a> {
     pub minutes: &'a str,
     pub alignment: bool,
     pub sniper: bool,
+    /// Where they are, 0 to 1 across and down. None if that is not known.
+    pub cross_at: Option<(f32, f32)>,
+    pub counter_at: Option<(f32, f32)>,
 }
 
 /// The screen with what is over the picture. Their real places can be moved, and are not known. Gives the
@@ -401,10 +404,17 @@ pub fn overlays(p: &Painter, area: Rect, on: &Overlays) -> Rect {
             p.hline(case.x_range(), egui::lerp(case.y_range(), part), line);
         }
     }
-    crosshair(p, c, unit * 7.0, on.crosshair);
+    let place = |(x, y): (f32, f32)| pos2(egui::lerp(case.x_range(), x), egui::lerp(case.y_range(), y));
+    crosshair(p, on.cross_at.map_or(c, place), unit * 7.0, on.crosshair);
     let font = theme::semibold((unit * 6.0).clamp(10.0, 18.0));
     let high = font.size;
     let mut at = case.min + vec2(unit * 9.0, unit * 9.0);
+    if let Some((x, y)) = on.counter_at {
+        // its place says how far it is between the edges
+        let lines = [on.counter > 0, on.counter == 2, !on.minutes.is_empty()].iter().filter(|l| **l).count() as f32;
+        let room = case.size() - vec2(font.size * 5.0, lines * (font.size + 8.0)) - vec2(8.0, 8.0);
+        at = case.min + vec2(4.0, 4.0) + vec2(room.x * x.clamp(0.0, 1.0), room.y * y.clamp(0.0, 1.0));
+    }
     let ink = Color32::from_rgb(110, 236, 128);
     if on.counter > 0 {
         p.text(at, Align2::LEFT_TOP, "144 FPS", font.clone(), ink);
@@ -441,6 +451,7 @@ pub fn crosshair(p: &Painter, c: Pos2, r: f32, name: &str) {
         "Blue" => Color32::from_rgb(64, 132, 255),
         "Green" => Color32::from_rgb(72, 230, 92),
         "Red" => Color32::from_rgb(244, 62, 56),
+        "Cyan" => Color32::from_rgb(60, 220, 232),
         // takes a colour that stands out
         "Dynamic" => Color32::WHITE,
         _ => return,

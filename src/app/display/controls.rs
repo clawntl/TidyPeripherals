@@ -9,12 +9,16 @@ use crate::monitor::Snapshot;
 
 /// Room for a name before its control.
 const NAME: f32 = 118.0;
+const LOCKED: f32 = 184.0;
 const NUMBER: f32 = 58.0;
 
 /// The control that goes with a setting. Gives a new value if one was chosen.
 pub fn control(ui: &mut Ui, f: &Feature, snap: &Snapshot, value: u16) -> Option<u16> {
     match f.shape {
-        Shape::Range { .. } => level(ui, f.name, value, snap.top(f), f.slider_step(&snap.model.caps), 240.0),
+        Shape::Range { .. } => {
+            let by = snap.times(f);
+            level(ui, f.name, value * by, snap.top(f) * by, f.slider_step(&snap.model.caps) * by, 240.0).map(|v| v / by)
+        }
         Shape::Switch { off, on } => {
             let mut is_on = value == on;
             tidy_ui::switch(ui, f.name, &mut is_on).changed().then_some(if is_on { on } else { off })
@@ -50,7 +54,7 @@ pub fn choice(ui: &mut Ui, name: &str, value: u16, called: &str, options: &[(u16
 
 /// A slider over whole numbers from 0 in steps, with the number to type after it. For a line whose controls
 /// start at the right.
-pub fn level(ui: &mut Ui, name: &str, value: u16, top: u16, step: u16, widest: f32) -> Option<u16> {
+pub fn level(ui: &mut Ui, called: &str, value: u16, top: u16, step: u16, widest: f32) -> Option<u16> {
     const KNOB: f32 = 8.0;
     let step = step.max(1);
     let near = |v: f64| ((v / f64::from(step)).round() * f64::from(step)).clamp(0.0, f64::from(top)) as u16;
@@ -60,7 +64,9 @@ pub fn level(ui: &mut Ui, name: &str, value: u16, top: u16, step: u16, widest: f
         new = near(f64::from(typed));
     }
     let t = Theme::of(ui.ctx());
-    let width = (ui.available_width() - NAME).clamp(70.0, widest);
+    // a locked one says by what, which takes more room
+    let name = if ui.is_enabled() { NAME } else { LOCKED };
+    let width = (ui.available_width() - name).clamp(70.0, widest);
     let (rect, response) = ui.allocate_exact_size(vec2(width, size::CONTROL), Sense::click_and_drag());
     let line = Rect::from_center_size(rect.center(), vec2(rect.width() - 2.0 * KNOB, 6.0));
     if let Some(p) = response.interact_pointer_pos().filter(|_| response.dragged() || response.clicked()) {
@@ -90,7 +96,7 @@ pub fn level(ui: &mut Ui, name: &str, value: u16, top: u16, step: u16, widest: f
     if response.hovered() && ui.is_enabled() {
         ui.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), f64::from(new), name));
+    response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), f64::from(new), called));
     (new != value).then_some(new)
 }
 

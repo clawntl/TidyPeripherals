@@ -99,7 +99,7 @@ fn set(id: &'static str, value: u16) -> Job {
 fn reads_everything_once() {
     let mut b = Bench::new(Fake::plain());
     let events = b.run([Job::Load]);
-    assert!(matches!(events[0], Event::Ready(_)));
+    assert!(matches!(events[0], Event::Ready(..)));
     let mut codes: Vec<u8> = events.iter().filter_map(|e| if let Event::Read(c, _) = e { Some(*c) } else { None }).collect();
     let n = codes.len();
     codes.sort_unstable();
@@ -295,5 +295,71 @@ fn a_watch_says_what_changed() {
     assert_eq!(changes.len(), 2);
     assert_eq!((changes[0].code, changes[0].what.as_slice()), (0x10, &["Brightness: 75 → 20".to_string()][..]));
     assert!(changes[1].what.is_empty());
+    assert_eq!(b.writes(), []);
+}
+
+/// The monitors of `samples.rs`, by a part of their name.
+pub fn sample(name: &str) -> Fake {
+    Fake::sample(super::samples::SAMPLES.iter().find(|s| s.name.contains(name)).expect("a sample"))
+}
+
+/// Everything a monitor offers, one after the other. The simulated one complains about anything it does not
+/// list, and about a change that touches more than one setting.
+#[test]
+fn every_value_of_every_monitor_changes_only_its_own_setting() {
+    for s in super::samples::SAMPLES {
+        let mut b = Bench::load(Fake::sample(s));
+        let features = b.seen().model.features.clone();
+        assert!(features.len() > 12, "{}: {}", s.name, features.len());
+        for f in features {
+            let now = b.seen().vcp(f.code);
+            let mut values: Vec<u16> = match f.shape {
+                Shape::Fact => continue,
+                Shape::Action(v) => v.to_vec(),
+                Shape::Switch { off, on } => vec![on, off],
+                Shape::Choice { .. } => b.seen().options(f).into_iter().map(|(v, _)| v).collect(),
+                Shape::Range { .. } => vec![0, b.seen().top(f)],
+            };
+            values.retain(|v| f.allows(&b.seen().model.caps, now, *v));
+            for v in values {
+                b.writes();
+                let result = b.set(f.id, v);
+                if b.seen().untried(f) {
+                    assert_eq!((result, b.writes()), (Err("It has to be tried first.".into()), vec![]), "{} {}", s.name, f.id);
+                } else if result.is_err() {
+                    // locked by something chosen before: then nothing may have been sent
+                    let sent = b.writes();
+                    let elmb = f.code == asus::CLARITY || f.code == asus::TOGGLES;
+                    assert!(sent.is_empty() || elmb, "{} {} {v}: {result:?} {sent:02X?}", s.name, f.id);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_setting_from_one_source_is_tried_before_it_is_used() {
+    let mut b = Bench::load(sample("XG27UQ"));
+    let shadows = b.seen().model.feature("shadows").unwrap();
+    assert!(b.seen().untried(shadows) && b.set("shadows", 2).is_err());
+    assert_eq!(b.seen().trial(shadows), Some(1));
+    let tried = |events: Vec<Event>| events.into_iter().find_map(|e| if let Event::Tried { result, .. } = e { Some(result) } else { None }).expect("an answer");
+    // it did not do what it should: put back, and still not to be used
+    assert_eq!(tried(b.run([Job::Try { id: "shadows", value: 1 }])), Ok(0));
+    b.run([Job::Verdict { id: "shadows", good: false }]);
+    assert_eq!(b.writes(), [(0xEF, 1), (0xEF, 0)]);
+    assert!(b.set("shadows", 2).is_err());
+    // it did
+    assert_eq!(tried(b.run([Job::Try { id: "shadows", value: 1 }])), Ok(0));
+    b.run([Job::Verdict { id: "shadows", good: true }]);
+    assert_eq!((b.set("shadows", 2), b.writes()), (Ok(()), vec![(0xEF, 1), (0xEF, 2)]));
+    // a monitor that does not take it
+    b.fake.lock().unwrap().stubborn = vec![0xE2];
+    assert_eq!(tried(b.run([Job::Try { id: "overdrive", value: 1 }])), Err("The monitor kept 0.".into()));
+    // no answer to a question that was not asked, and no value that is not offered
+    b.writes();
+    b.run([Job::Verdict { id: "overdrive", good: true }, Job::Verdict { id: "power-light", good: false }]);
+    assert!(tried(b.run([Job::Try { id: "shadows", value: 9 }])).is_err());
+    assert!(b.seen().untried(b.seen().model.feature("overdrive").unwrap()));
     assert_eq!(b.writes(), []);
 }

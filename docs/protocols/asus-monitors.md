@@ -89,6 +89,33 @@ E4–E7 or F5–F8. The app asks up to 60 times before it gives up (App, AD).
 | Overdrive shown as | 0 to the maximum | the value × 20 |
 | ELMB | `EE` | none |
 
+### The table before those
+
+The XG27UQ was made for ASUS's earlier DisplayWidget. There `EF` is Shadow Boost, so it does not answer like a monitor
+with a table. AsusDisplay worked it out on its branch `xg27uq-old-layout`, and the owner of an XG27UQ tried it
+(its issue 11). OpenPeriph takes a gaming monitor for one of these if `EF` can be read but is no vendor value, and `DC`
+lists 11, 12 and 13, which no other table has.
+
+| Code | Setting | Values | Status |
+|---|---|---|---|
+| `DC` | GameVisual | 3 Cinema, B Scenery, D sRGB, E User, 11 Racing, 12 RTS/RPG, 13 FPS, 14 MOBA, 23 Night Vision | Confirmed |
+| `72` | Gamma, low byte | 50 1.8, 64 2.0, 78 2.2, 8C 2.4, 96 2.5, A0 2.6 | Two sources |
+| `EC` | Crosshair. **Not the reset of a mode** | 0 off; dot 5 red, 6 green, 7 cyan; target 1 red, 2 green; cross 3 red, 4 green; more in 8 to B | Confirmed |
+| `95`, `96` | Where the crosshair is, across and down | 0 to a maximum that changes with the crosshair. The largest is 52 more than it says for the two targets; OpenPeriph keeps to what it says | Confirmed |
+| `EE` | Timer | minutes: 0, 30, 40, 50, 60, 90 | Confirmed |
+| `F6` | FPS counter | 0 off, 1 number, 2 bars | Confirmed |
+| `97`, `98` | Where the timer and the counter are | 0 to maximum | Confirmed |
+| `F0` | Blue light filter | 0–4 | One source |
+| `EF` | Shadow Boost | 0–3, FF dynamic | One source |
+| `E4` | ASCR | 0, 1 | One source |
+| `E2` | Overdrive | 0–5 | One source |
+| `EA` | Power light | 0, 1 | One source |
+| `E9`, `EB`, `F3`, `F4` | Key lock, power key lock, dynamic dimming, USB hub | 0, 1 | One source, not offered |
+| `E6`, `F2` | | | Unknown |
+
+The owner said that everything works but the far edge of the crosshair. "One source" is what OpenPeriph makes of the
+settings that were not named one by one.
+
 `EE` on the older table needs care: the PG49WCD and XG27UQ list `EE(00 1E 28 32 3C 5A)`, which is 0, 30, 40, 50, 60 and
 90, so a timer and no power saving. OpenPeriph offers `EE` as power saving only when it lists nothing but 0 and 1.
 
@@ -129,7 +156,7 @@ same for a setting with levels.
 | `90` | | Hue | 0–100 | App, Ref | Two sources |
 | `59`–`5E` | | Saturation of red, yellow, green, cyan, blue, magenta | 0–100; a maximum of 60 is −30 to +30 | App, Ref, Own | Two sources |
 | `9B`–`A0` | | Hue of the same six | the same | App, Ref | Two sources |
-| `D1` | | Smart Pixel | 0 off, 1–3 | DT, Own | Confirmed |
+| `D1` | | Smart Pixel: sharpens pictures of a lower resolution | 0 off, 1–3 | DT, Own | Confirmed |
 | `E0` | | Overdrive | 0 to maximum; × 20 at 5, × 10 at 10 | App, Ref, Own | Two sources |
 | `E1` | | Power saving | 0 performance, 1 power saving | App, Ref, Own | Two sources |
 | `E2` | | HDR mode, while HDR is on | 0101 Cinema, 0102 Gaming, 0103 Console, 0104 DisplayHDR 400, 0108 DisplayHDR 500, 0109 DisplayHDR 600; Dolby Vision 0205 Bright, 0206 Dark, 0207 Gaming | App, DT | Two sources; 0101–0103 confirmed |

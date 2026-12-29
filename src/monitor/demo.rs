@@ -5,30 +5,12 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::{Connect, COMMANDS_ONLY};
+use super::asus::{self, gaming, Table};
+use super::samples::{self, Sample};
+use super::Connect;
 use crate::ddc::caps::Capabilities;
 use crate::ddc::edid::Edid;
 use crate::ddc::{Clock, Ddc, Trouble, Vcp};
-
-/// The owner's monitor: its capabilities, and its values as read on 29 December 2026.
-pub const XG27ACSR: &str = "(prot(monitor)type(LCD)model(XG27ACSR)cmds(01 02 03 07 0C E3 F3) vcp(02 04 08 10 12 14(03 04 05 06 07 08 09 0B) 16 18 1A 52 59 5A 5B 5C 5D 5E 5F(0001) 60(0F 11 1A) 61(01 02) 62 72(5000 6400 7800 8C00 A000) 87(00 0A 14 1E 28 32 3C 46 50 5A 64) 8A 8D(01 02) C0 CC(01 02 03 04 05 06 07 08 09 0A 0C 0D 11 12 14 1A 1E 1F 23 24 25 26 27) D1(00 01 02 03) D6(01 05) DC(0000 0100 0200 01 02 03 04 05 06 07 08 09) E0 E1(00 01) E2(0000 0100 00 01 02 03) E3(00 07 08 09 0A 0B 0C 0D 0E 0F) E4(00 01 02 03 04 05) E5(00 01 02 03 04) E6 E7(00 01) E8(01 02 03 04 05 06 07 08) E9 EA(00 01 02) EB(00 01 02 03 04 05 06 07 0A 0B) EC(01) EE EF F0(00 01) FA(00 01 02 03) FB(0100 0200 0300 0400 0500 0600 0700 0800 0900 0A00 0B00 1000 1100 01 02 03 04 05 06 07 08 09 0A 0B 10 11) FC(081F) FD(0007) FF) mswhql(1)asset_eep(40)mccs_ver(2.5))";
-pub const XG27ACSR_VALUES: &str = "
-    10 003C/0064   12 0050/0064   14 000B/000B   16 0064/0064   18 0059/0064   1A 0064/0064
-    59 0032/0064   5A 0032/0064   5B 0032/0064   5C 0032/0064   5D 0032/0064   5E 0032/0064
-    60 000F/001A   62 0000/0064   72 7800/A000   87 0032/0064   8A 0032/0064   8D 0001/0002
-    C0 0001/0000   CC 0002/0027   D6 0001/0005   DC 0104/0209   E0 000A/0014   E1 0000/0001
-    E2 0000/0103   E3 0000/000F   E4 0000/0005   E5 0000/0004   E6 0000/0004   E7 0000/0001
-    E9 141E/6478   EA 0000/0002   EE 0000/0000   EF 00B1/0214   F0 0000/0000   FA 0000/0003
-    FB 0102/1111   FC 0818/081F   FD 0001/0007   FF 0040/0066
-    02 0001/0002   04 0000/0001   08 0000/0001   52 0010/00FF   5F 0000/0001   61 0002/0002
-    D1 0000/0003";
-
-const PLAIN: &str = "(prot(monitor)type(LCD)model(Plain)cmds(01 02 03 07 0C E3 F3)vcp(02 04 08 10 12 14(01 05 06 08 0B) 16 18 1A 52 60(0F 11 12 1B) 62 87 8D(01 02) AC AE B2 B6 C0 C6 C8 C9 CC(02 03 04 0A) D6(01 04 05) DF)mccs_ver(2.1))";
-const PLAIN_VALUES: &str = "
-    02 0001/0002   10 004B/0064   12 004B/0064   14 0005/000B   16 0064/0064   18 0064/0064   1A 0064/0064
-    52 0000/00FF   60 0011/0012   62 0032/0064   87 0032/0064   8D 0002/0002   C0 0C4E/FFFF   C6 0045/FFFF
-    C8 0009/FFFF   C9 0102/FFFF   CC 0002/000A   D6 0001/0005   DF 0201/FFFF   04 0000/0001   08 0000/0001
-    AC 0000/0000   AE 1770/FFFF   B2 0001/0001   B6 0003/0004";
 
 /// What each picture mode keeps for itself.
 const PER_MODE: [u8; 17] = [0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x72, 0x87, 0x8A, 0xE5, 0xE6];
@@ -37,6 +19,8 @@ pub struct Fake {
     pub edid: Edid,
     caps: Capabilities,
     raw: Option<String>,
+    /// Which of ASUS's tables it uses. None for other monitors.
+    table: Option<Table>,
     values: BTreeMap<u8, Vcp>,
     factory: BTreeMap<u8, Vcp>,
     modes: BTreeMap<u16, BTreeMap<u8, u16>>,
@@ -74,9 +58,16 @@ impl Fake {
             let (current, max) = value.split_once('/').unwrap_or((value, "0"));
             table.insert(hex(code) as u8, Vcp { current: hex(current), max: hex(max) });
         }
+        let caps = Capabilities::parse(raw);
+        let version = table.get(&asus::TABLE).map_or(0, |v: &Vcp| v.max >> 8);
         Fake {
+            table: (maker == asus::MAKER).then(|| match version {
+                _ if gaming::lists_first_table(&caps) => Table::First,
+                2 => Table::Newer,
+                _ => Table::Older,
+            }),
             edid: Edid { maker, product, name: name.into(), serial: "SIMULATED".into() },
-            caps: Capabilities::parse(raw),
+            caps,
             raw: Some(raw.into()),
             factory: table.clone(),
             values: table,
@@ -98,11 +89,27 @@ impl Fake {
 
     /// One with standard settings only.
     pub fn plain() -> Fake {
-        Fake::new("Plain 27", 0x10AC, 0x4321, PLAIN, PLAIN_VALUES)
+        Fake::new("Plain 27", 0x10AC, 0x4321, samples::PLAIN, samples::PLAIN_VALUES)
     }
 
     pub fn xg27acsr() -> Fake {
-        Fake::new("XG27ACSR", 0x06B3, 0xAA43, XG27ACSR, XG27ACSR_VALUES)
+        Fake::new("XG27ACSR", asus::MAKER, 0xAA43, samples::XG27ACSR, samples::XG27ACSR_VALUES)
+    }
+
+    /// One of ASUS's others. Codes it lists and that nobody has read get the values of the owner's monitor.
+    pub fn sample(s: &Sample) -> Fake {
+        let mut fake = Fake::new(s.name, asus::MAKER, 0x2700, s.caps, s.values);
+        for (code, v) in Fake::xg27acsr().values {
+            if fake.caps.has(code) && fake.table != Some(Table::First) {
+                fake.values.entry(code).or_insert(v);
+            }
+        }
+        let missing: Vec<u8> = fake.caps.codes().filter(|c| !fake.values.contains_key(c) && !asus::commands(None).contains(c)).collect();
+        for code in missing {
+            fake.values.insert(code, Vcp::default());
+        }
+        fake.factory = fake.values.clone();
+        fake
     }
 
     pub fn shared(self) -> Shared {
@@ -145,6 +152,7 @@ impl Fake {
         if self.stubborn.contains(&code) {
             return;
         }
+        let first = self.table == Some(Table::First);
         match code {
             0x04 => {
                 self.values = self.factory.clone();
@@ -155,12 +163,12 @@ impl Fake {
                     self.back(c);
                 }
             }
-            0xEC if value == 1 => {
+            0xEC if value == 1 && !first => {
                 for c in PER_MODE {
                     self.back(c);
                 }
             }
-            0xDC if self.is_asus() => {
+            0xDC if self.table.is_some() => {
                 let (from, to) = (old.current & 0xFF, value & 0xFF);
                 if from != to {
                     let kept = PER_MODE.iter().map(|c| (*c, self.get(*c).current)).collect();
@@ -175,7 +183,7 @@ impl Fake {
                 }
                 self.current(code, value);
             }
-            0xFD if self.is_asus() && changed & 1 != 0 => {
+            0xFD if self.table == Some(Table::Newer) && changed & 1 != 0 => {
                 // not while ELMB is on
                 if self.get(0xEE).current > 0 {
                     return;
@@ -183,7 +191,7 @@ impl Fake {
                 self.current(code, value);
                 self.blink();
             }
-            0xEE if self.is_asus() => {
+            0xEE if self.table == Some(Table::Newer) => {
                 let max = old.max;
                 if max == 0 || value > max {
                     return;
@@ -193,7 +201,7 @@ impl Fake {
                     self.blink();
                 }
             }
-            _ if COMMANDS_ONLY.contains(&code) => {}
+            _ if self.only_takes(code) => {}
             _ => self.current(code, value),
         }
         self.settle();
@@ -205,8 +213,10 @@ impl Fake {
         }
     }
 
-    fn is_asus(&self) -> bool {
-        self.edid.maker == 0x06B3
+    /// Codes that only take commands.
+    fn only_takes(&self, code: u8) -> bool {
+        let first = self.table == Some(Table::First);
+        !(first && code != 0xE8) && asus::commands(None).contains(&code)
     }
 
     /// The picture goes away for a moment.
@@ -277,7 +287,7 @@ impl FakeLine {
 impl Ddc for FakeLine {
     fn get(&mut self, code: u8) -> Result<Vcp, Trouble> {
         self.answer(|fake| {
-            if COMMANDS_ONLY.contains(&code) {
+            if fake.only_takes(code) {
                 fake.faults.push(format!("{code:02X} was read"));
             }
             match fake.values.get(&code) {

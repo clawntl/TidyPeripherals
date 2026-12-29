@@ -48,12 +48,17 @@ pub const CARDS: &[Card] = &[
     card(Tab::Colour, false, "Range", &["space"]),
     card(Tab::Colour, false, "White", &["temperature", "red", "green", "blue"]),
     card(Tab::Colour, true, "Tone", &["gamma"]),
-    card(Tab::Colour, true, "Strength", &["saturation", "red-strength", "yellow-strength", "green-strength", "cyan-strength", "blue-strength", "magenta-strength"]),
+    card(
+        Tab::Colour,
+        true,
+        "Strength",
+        &["saturation", "hue", "red-strength", "yellow-strength", "green-strength", "cyan-strength", "blue-strength", "magenta-strength"],
+    ),
     card(Tab::Colour, true, "Reset", &["reset-colours"]),
     card(Tab::Motion, false, "Frames", &["vrr", "elmb"]),
     card(Tab::Motion, false, "Pixel speed", &["overdrive"]),
-    card(Tab::Overlays, false, "Crosshair", &["crosshair"]),
-    card(Tab::Overlays, false, "Counters", &["fps", "timer", "move"]),
+    card(Tab::Overlays, false, "Crosshair", &["crosshair", "crosshair-x", "crosshair-y"]),
+    card(Tab::Overlays, false, "Counters", &["fps", "timer", "move", "counter-x", "counter-y"]),
     card(Tab::Overlays, false, "Aim", &["sniper", "alignment"]),
     card(Tab::Setup, false, "Input", &["input", "auto-input"]),
     card(Tab::Setup, false, "Sound", &["volume", "mute"]),
@@ -107,6 +112,9 @@ pub struct MonitorState {
     frames: Option<Frames>,
     /// One that was clicked and needs something else first.
     wanted: Option<Frames>,
+    /// A setting that is being changed to see whether it works, and one that was: with the value it had.
+    trying: Option<&'static str>,
+    trial: Option<(&'static str, u16)>,
     /// The folds that are open.
     open: BTreeSet<&'static str>,
     /// The setting a **Show** button went to. It is marked until the next click.
@@ -134,7 +142,7 @@ impl MonitorState {
 
     /// How many times running it may be missing before it counts as gone. A change of its mode takes seconds.
     pub(super) fn patience(&self) -> u8 {
-        if self.pending.is_empty() && self.frames.is_none() {
+        if self.pending.is_empty() && self.frames.is_none() && self.trying.is_none() {
             1
         } else {
             8
@@ -182,10 +190,23 @@ impl MonitorState {
         self.feature(id).zip(self.value(id)).map(|(f, v)| f.called(v)).unwrap_or_default()
     }
 
+    /// Changes a setting once, to see whether it does what it should. It was asked for already.
+    pub(super) fn try_out(&mut self, id: &'static str, value: u16) {
+        self.errors.remove(id);
+        self.trying = Some(id);
+        self.send(Job::Try { id, value });
+    }
+
+    /// What a question about this value of a setting should name: "Overdrive: from 0 to 1".
+    pub(super) fn names_change(&self, id: &str, to: u16) -> Option<String> {
+        let (f, snap) = (self.feature(id)?, self.snap.as_ref()?);
+        Some(format!("{}: from {} to {}", f.name, snap.called(f, self.value(id)?), snap.called(f, to)))
+    }
+
     /// Changes a setting, or asks first where that is needed.
     fn choose(&mut self, f: &'static Feature, value: u16) {
         if f.id == "input" && setup::leaves(&self.connector, f, self.value("input"), value) {
-            self.ask = Some(Danger::Input(value));
+            self.ask = Some(Danger::Choose(f.id, value));
         } else {
             self.set(f.id, value);
         }
@@ -220,7 +241,11 @@ impl MonitorState {
 
     fn event(&mut self, e: Event) {
         match e {
-            Event::Ready(model) => self.snap = Some(Snapshot::new(model)),
+            Event::Ready(model, tried) => {
+                let mut snap = Snapshot::new(model);
+                snap.tried = tried;
+                self.snap = Some(snap);
+            }
             Event::Read(code, reading) => {
                 if let Some(s) = self.snap.as_mut() {
                     s.put(code, reading);
@@ -236,6 +261,25 @@ impl MonitorState {
                 }
                 if let Err(e) = result {
                     self.errors.insert(id, e);
+                }
+            }
+            Event::Tried { id, result } => {
+                self.trying = None;
+                match result {
+                    Ok(was) => self.trial = Some((id, was)),
+                    Err(e) => _ = self.errors.insert(id, e),
+                }
+            }
+            Event::Verdict { id, good, result } => {
+                self.trying = None;
+                match result {
+                    Ok(()) if good => {
+                        if let Some(s) = self.snap.as_mut() {
+                            s.tried.insert(id.into());
+                        }
+                    }
+                    Ok(()) => {}
+                    Err(e) => _ = self.errors.insert(id, e),
                 }
             }
             Event::Frames(result) => {
@@ -336,6 +380,10 @@ impl MonitorState {
     /// One setting: its name, why it is locked if it is, and its control.
     fn setting(&mut self, ui: &mut Ui, f: &'static Feature) {
         let Some(snap) = self.snap.as_ref() else { return };
+        if snap.untried(f) {
+            self.trial_row(ui, f);
+            return;
+        }
         let start = ui.cursor().min;
         let lock = snap.lock(f);
         let silent = snap.state(f) == State::NoAnswer;
@@ -378,9 +426,49 @@ impl MonitorState {
     }
 }
 
-/// The simulated monitors for `--demo`. Some pages show one in another state.
-pub fn demo_drivers(page: &str) -> Vec<Arc<dyn Driver>> {
-    let mut first = demo::Fake::xg27acsr();
+impl MonitorState {
+    /// A setting that is known from one source only: it can be seen, and tried once.
+    fn trial_row(&mut self, ui: &mut Ui, f: &'static Feature) {
+        let Some(snap) = self.snap.as_ref() else { return };
+        let (now, other, lock) = (snap.last(f), snap.trial(f), snap.lock(f));
+        let was = self.trial.filter(|t| t.0 == f.id).map(|t| t.1);
+        let busy = self.trying.is_some() || self.trial.is_some();
+        let (mut verdict, mut ask) = (None, None);
+        let hint = match (was, now) {
+            (Some(_), Some(v)) => format!("It is {} now. Did the monitor do that?", snap.called(f, v)),
+            _ => "Not tried on this model yet".into(),
+        };
+        tidy_ui::row(ui, f.name, &hint, |ui| {
+            if was.is_some() {
+                if tidy_ui::button(ui, "Put it back", Button::Normal).clicked() {
+                    verdict = Some(false);
+                }
+                if tidy_ui::button(ui, "Yes, keep", Button::Primary).clicked() {
+                    verdict = Some(true);
+                }
+                return;
+            }
+            let can = lock.is_none() && !busy && other.is_some();
+            if tidy_ui::button_enabled(ui, can, if self.trying == Some(f.id) { "Trying" } else { "Try it\u{2026}" }, Button::Normal).clicked() {
+                ask = other.map(|v| Danger::Try(f.id, v));
+            }
+            let words = now.map_or("No answer".into(), |v| snap.called(f, v));
+            look::text(ui, &words, Tone::Dim);
+        });
+        self.failed(ui, f.id);
+        self.ask = ask.or(self.ask);
+        if let Some(good) = verdict {
+            self.trial = None;
+            self.trying = Some(f.id);
+            self.send(Job::Verdict { id: f.id, good });
+        }
+    }
+}
+
+/// The simulated monitors for `--demo`. Some pages show one in another state, and `--monitor` another one.
+pub fn demo_drivers(page: &str, name: &str) -> Vec<Arc<dyn Driver>> {
+    let other = monitor::samples::SAMPLES.iter().find(|s| !name.is_empty() && s.name.to_ascii_lowercase().contains(name));
+    let mut first = other.map_or_else(demo::Fake::xg27acsr, demo::Fake::sample);
     match page {
         "monitor-silent" => first.silent = true,
         "monitor-elmb" => {

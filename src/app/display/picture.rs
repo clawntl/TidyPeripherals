@@ -46,8 +46,10 @@ impl MonitorState {
             look::small(ui, "Each mode keeps its own settings. The pictures only show the idea.", Tone::Dim);
             self.failed(ui, "mode");
             ui.add_space(4.0);
-            tidy_ui::rule(ui);
-            self.settings(ui, &ids[1..]);
+            if ids[1..].iter().any(|id| self.has(id)) {
+                tidy_ui::rule(ui);
+                self.settings(ui, &ids[1..]);
+            }
         } else {
             self.settings(ui, ids);
         }

@@ -74,6 +74,20 @@ What differed from the plan, what was decided on the way, and what is still open
 - Pictures (`--screenshot`) now always have the plain background, whatever the person has chosen for the app.
 - Three hints are shorter than planned, because they were cut off at 1040 x 680.
 
+## Phase 7: the other lines
+
+- **Try it:** the worker changes the setting once, reads it back and keeps the old value. The person then says whether
+  the monitor did it. "Yes, keep" is remembered for the model; "Put it back" writes the old value.
+- **Three tables, not two.** The XG27UQ's own report shows a third, oldest one, with the crosshair on `EC`, where all
+  others reset a picture mode. It is told apart by what it lists.
+- The PG49WCD lists codes like the XG27UQ, but nobody has read one. It gets the oldest table by the same test. Its
+  `EF` was never read: if it does answer like a newer monitor, it gets that table's settings instead.
+- **Smart Pixel** was described wrongly in phase 5: it sharpens, it does not save power.
+- The esports models ("Ace") keep to the standard settings. They have their own meanings for some codes, and no
+  capabilities string of one is public.
+- No string of a monitor with table version 1 is known. Its settings are from the study only, with a made-up test.
+- `--monitor NAME` shows one of the simulated monitors. Values nobody has read are made up; `samples.rs` says which.
+
 ## Open points
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.

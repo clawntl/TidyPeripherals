@@ -77,6 +77,8 @@ pub struct Feature {
     /// Only offered when the monitor lists the value, also where it lists none.
     pub listed: bool,
     pub status: Status,
+    /// The monitor's menu shows it this many times as large, if its maximum is not above the second number.
+    pub times: (u16, u16),
 }
 
 impl Feature {
@@ -95,6 +97,7 @@ impl Feature {
             level: false,
             listed: false,
             status: Status::Sure,
+            times: (1, 0),
         }
     }
 
@@ -196,6 +199,11 @@ impl Feature {
         self
     }
 
+    pub const fn times(mut self, by: u16, up_to: u16) -> Feature {
+        self.times = (by, up_to);
+        self
+    }
+
     fn one_bit(&self) -> bool {
         self.mask.is_power_of_two()
     }
@@ -249,7 +257,8 @@ impl Feature {
         caps.has(self.code)
             && match self.shape {
                 Shape::Fact => false,
-                Shape::Range { .. } => below_max && (list.is_empty() || self.lists(list, value)),
+                // some list only the maximum of both halves: `E9(6478)`
+                Shape::Range { .. } => below_max && (list.iter().all(|l| self.shared && l.long) || self.lists(list, value)),
                 Shape::Action(values) => values.contains(&value) && self.action_allowed(list, value),
                 Shape::Switch { off, on } => (value == off || value == on) && self.switch_allowed(list, value),
                 Shape::Choice { names, other } => {
@@ -276,11 +285,13 @@ impl Feature {
     fn lists(&self, list: &[Listed], value: u16) -> bool {
         match self.mask {
             0xFFFF => {
-                let halves = value > 0xFF && list.iter().any(|l| l.long && l.value == value & 0xFF00) && list.iter().any(|l| !l.long && l.value == value & 0xFF);
+                // some list only the lower half, and mean the first group
+                let group = if list.iter().any(|l| l.long) { list.iter().any(|l| l.long && l.value == value & 0xFF00) } else { value >> 8 == 1 };
+                let halves = value > 0xFF && group && list.iter().any(|l| !l.long && l.value == value & 0xFF);
                 halves || list.iter().any(|l| l.value == value)
             }
             0xFF00 => list.iter().any(|l| if l.long { l.value >> 8 == value } else { !self.shared && l.value == value }),
-            _ => list.iter().any(|l| !(self.shared && l.long) && self.part_of(l.value) == value),
+            _ => list.iter().any(|l| !(self.shared && l.long) && l.value & !self.mask == 0 && self.part_of(l.value) == value),
         }
     }
 

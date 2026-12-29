@@ -196,7 +196,11 @@ impl App {
         let demo = flag("--demo");
         if demo {
             devices.push(DeviceEntry::new(pages::demo_driver()));
-            devices.extend(display::demo_drivers(value("--page").as_deref().unwrap_or_default()).into_iter().map(DeviceEntry::new));
+            devices.extend(
+                display::demo_drivers(value("--page").as_deref().unwrap_or_default(), value("--monitor").as_deref().unwrap_or_default())
+                    .into_iter()
+                    .map(DeviceEntry::new),
+            );
         }
         let page = value("--page").unwrap_or_default();
         // With --demo, pages open on the simulated QMK keyboard.

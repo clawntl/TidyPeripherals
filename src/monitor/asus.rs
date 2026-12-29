@@ -6,6 +6,8 @@
 //! display-toolkit (github.com/feffelicious/display-toolkit, MIT, © 2026 Feffelicious and contributors), checked
 //! against ASUS's reference. See docs/third-party.md.
 
+pub mod gaming;
+
 use super::feature::{Feature, Lock, Names};
 use super::standard::{self, BLUE, BRIGHTNESS, CONTRAST, GREEN, INPUT, RED, TEMPERATURE};
 use super::Snapshot;
@@ -31,6 +33,8 @@ const SHORTCUTS: u8 = 0xFB;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Line {
     Gaming,
+    /// "Ace". Other settings under some codes, and no capabilities of one are known.
+    Esports,
     ProArt,
     /// Business and home.
     Office,
@@ -41,19 +45,36 @@ pub enum Line {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Kind {
     pub line: Line,
-    /// Table 2 moved some settings to other codes.
-    pub new_table: bool,
+    pub table: Table,
 }
 
-/// Which kind it is, from its name and its answer to [`TABLE`]. None if it is not one that is known.
-pub fn kind(name: &str, table: Option<Vcp>) -> Option<Kind> {
-    let table = table?;
-    if !matches!(table.current & 0xFF, 0x1A | 0x55..=0x58 | 0x66..=0x69 | 0x77..=0x7A | 0x88..=0x8B | 0x99..=0x9C | 0xA0..=0xA3 | 0xB1..=0xB4 | 0xC2..=0xC5 | 0xD3..=0xD6 | 0xE4..=0xE7 | 0xF5..=0xF8)
-    {
-        return None;
-    }
-    Some(Kind { line: line(name)?, new_table: table.max >> 8 == 2 })
+/// The same code can be another setting in another table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Table {
+    /// Version 2, of all monitors of the last years.
+    Newer,
+    /// Version 1.
+    Older,
+    /// Before there were versions: the XG27UQ and others of its time, made for ASUS's older DisplayWidget.
+    First,
 }
+
+/// Which kind it is, from its name, its answer to [`TABLE`] and what it lists. None if it is not one that is known.
+pub fn kind(name: &str, table: Option<Vcp>, caps: &Capabilities) -> Option<Kind> {
+    // without an answer it is not known which table it is, and guessing could reset something
+    let (answer, line) = (table?, line(name)?);
+    let known = matches!(answer.current & 0xFF, 0x1A | 0x55..=0x58 | 0x66..=0x69 | 0x77..=0x7A | 0x88..=0x8B | 0x99..=0x9C | 0xA0..=0xA3 | 0xB1..=0xB4 | 0xC2..=0xC5 | 0xD3..=0xD6 | 0xE4..=0xE7 | 0xF5..=0xF8);
+    let table = match known {
+        true if answer.max >> 8 == 2 => Table::Newer,
+        true => Table::Older,
+        false if line == Line::Gaming && gaming::lists_first_table(caps) => Table::First,
+        false => return None,
+    };
+    Some(Kind { line, table })
+}
+
+/// From ASUS's app, which looks for these before anything else.
+const ESPORTS: [&str; 9] = ["XG259QNSR", "PG259QWS", "XG259QWPG", "XG259QWPGE", "XG259QDPG", "XG259QDNS", "XG248QSG", "XG259QNGR", "XG259QWS"];
 
 fn line(name: &str) -> Option<Line> {
     let name = model(name);
@@ -62,6 +83,7 @@ fn line(name: &str) -> Option<Line> {
         return None;
     }
     match name.get(..2)? {
+        "PG" | "XG" | "VG" if ESPORTS.contains(&name.as_str()) => Some(Line::Esports),
         "PG" | "XG" | "VG" => Some(Line::Gaming),
         "PA" | "PQ" => Some(Line::ProArt),
         "VA" | "VP" | "VT" | "VU" | "VX" | "VY" | "VZ" | "BE" | "C1" | "C2" => Some(Line::Office),
@@ -111,52 +133,10 @@ const PICTURE: &[u8] = &[
 /// What VRR and ELMB change in each other and around them.
 pub const MOTION: &[u8] = &[TOGGLES, CLARITY, BLUE_LIGHT, OVERDRIVE, BRIGHTNESS];
 
-pub const SRGB: u16 = 3;
-pub const MOBA: u16 = 8;
-pub const SRGB_CALIBRATED: u16 = 10;
 const USER_TEMPERATURE: u16 = 11;
 
-const GAME_MODES: Names = &[
-    (1, "Cinema"),
-    (2, "Scenery"),
-    (SRGB, "sRGB"),
-    (4, "User"),
-    (5, "Racing"),
-    (6, "RTS/RPG"),
-    (7, "FPS"),
-    (MOBA, "MOBA"),
-    (9, "Night Vision"),
-    (SRGB_CALIBRATED, "sRGB calibrated"),
-];
-const SPACES: Names = &[(0, "Wide"), (1, "sRGB"), (2, "DCI-P3")];
 const LEVELS: Names = &[(0, "Off"), (1, "1"), (2, "2"), (3, "3"), (4, "4")];
-const SHADOWS: Names = &[(0, "Off"), (1, "1"), (2, "2"), (3, "3"), (4, "Dynamic")];
 pub const GAMMAS: Names = &[(0x50, "1.8"), (0x64, "2.0"), (0x78, "2.2"), (0x8C, "2.4"), (0xA0, "2.6")];
-const HDR_MODES: Names = &[
-    (0x0101, "Cinema"),
-    (0x0102, "Gaming"),
-    (0x0103, "Console"),
-    (0x0104, "DisplayHDR 400"),
-    (0x0108, "DisplayHDR 500"),
-    (0x0109, "DisplayHDR 600"),
-    (0x0205, "Dolby Vision Bright"),
-    (0x0206, "Dolby Vision Dark"),
-    (0x0207, "Dolby Vision Gaming"),
-];
-const CROSSHAIRS: Names = &[
-    (0, "Off"),
-    (7, "Blue dot"),
-    (8, "Green dot"),
-    (9, "Blue target"),
-    (10, "Green target"),
-    (11, "Blue cross"),
-    (12, "Green cross"),
-    (13, "Dynamic dot"),
-    (14, "Dynamic, small"),
-    (15, "Dynamic, large"),
-];
-const COUNTER: Names = &[(0, "Off"), (1, "Number"), (2, "Bars")];
-const TIMES: Names = &[(0, "Off"), (1, "30"), (2, "40"), (3, "50"), (4, "60"), (5, "90")];
 const POWER: Names = &[(0, "Performance"), (1, "Power saving")];
 const INPUTS: Names = &[
     (0x01, "VGA"),
@@ -172,38 +152,13 @@ const INPUTS: Names = &[
     (0x1E, "SDI"),
     (0x1F, "SDI 2"),
 ];
-const GAME_KEYS: Names = &[
-    (0, "Nothing"),
-    (1, "GamePlus"),
-    (2, "GameVisual"),
-    (3, "Brightness"),
-    (4, "Mute"),
-    (5, "Shadow Boost"),
-    (6, "Contrast"),
-    (7, "Input"),
-    (8, "HDR"),
-    (9, "Blue light filter"),
-    (10, "Colour temperature"),
-    (11, "Volume"),
-    (12, "KVM"),
-    (13, "Smart KVM"),
-    (14, "Frame rate boost"),
-    (15, "Pixel cleaning"),
-    (16, "Customised setting 1"),
-    (17, "Customised setting 2"),
-    (21, "Saturation"),
-];
-
 /// Close, open, up, down, right, left, enter, back.
 pub const MENU_KEYS: &[u16] = &[0, 1, 2, 3, 4, 5, 6, 7];
-/// Up, down, right, left. What 5 to 8 do is not known.
-pub const MOVES: &[u16] = &[1, 2, 3, 4];
-
 /// What all lines have.
 static COMMON: &[Feature] = &[
     Feature::choice("input", "Input", INPUT, INPUTS).other("Input"),
     Feature::choice("temperature", "Colour temperature", TEMPERATURE, standard::TEMPERATURES).other("Preset").after(&[RED, GREEN, BLUE], 300),
-    Feature::choice("gamma", "Gamma", 0x72, GAMMAS).mask(0xFF00).hint("2.2 is normal"),
+    Feature::choice("gamma", "Gamma", 0x72, GAMMAS).mask(0xFF00).level().hint("2.2 is normal"),
     Feature::bit("auto-input", "Find the input by itself", MORE_TOGGLES, 4).hint("Goes to another input when this one has no signal"),
     Feature::bit("power-light", "Power light", MORE_TOGGLES, 0),
     Feature::bit("power-lock", "Lock the power button", MORE_TOGGLES, 1),
@@ -213,32 +168,6 @@ static COMMON: &[Feature] = &[
     Feature::action("menu", "Menu keys", 0xEB, MENU_KEYS),
     Feature::action("reset-mode", "Reset this mode", 0xEC, &[1]).listed().after(PICTURE, 500),
     Feature::fact("table", "ASUS table", TABLE),
-];
-
-static GAMING: &[Feature] = &[
-    Feature::choice("mode", "Picture mode", MODE, GAME_MODES).part(0x00FF).hint("GameVisual").after(PICTURE, 1000),
-    Feature::choice("space", "Colour space", MODE, SPACES).part(0xFF00).after(&[TEMPERATURE, RED, GREEN, BLUE], 300),
-    Feature::choice("shadows", "Shadow Boost", 0xE5, SHADOWS).level().hint("Brightens what is dark"),
-    Feature::choice("blue-light", "Blue light filter", BLUE_LIGHT, LEVELS).level().hint("Warmer, for the evening").after(&[BRIGHTNESS, BLUE, CLARITY], 300),
-    Feature::choice("smart-pixel", "Smart Pixel", 0xD1, LEVELS).level().hint("Saves power"),
-    Feature::range("overdrive", "Overdrive", OVERDRIVE).level().hint("Too much of it leaves bright trails"),
-    Feature::choice("fps", "Frame rate", 0xEA, COUNTER).hint("FPS counter"),
-    Feature::choice("timer", "Timer", 0xE4, TIMES).hint("Minutes"),
-    Feature::action("move", "Move it", 0xE8, MOVES),
-    Feature::switch("alignment", "Alignment lines", 0xE7).hint("For lining up several monitors"),
-    Feature::choice("key-1", "Shortcut 1", SHORTCUTS, GAME_KEYS).part(0xFF00),
-    Feature::choice("key-2", "Shortcut 2", SHORTCUTS, GAME_KEYS).part(0x00FF),
-];
-
-/// Only where they are not something else on the older table.
-static GAMING_NEW: &[Feature] = &[
-    Feature::choice("hdr", "HDR mode", HDR, HDR_MODES).mask(0xFFFF).after(PICTURE, 1000),
-    Feature::choice("crosshair", "Crosshair", 0xE3, CROSSHAIRS),
-    Feature::choice("saving", "Power mode", 0xE1, POWER).after(&[BRIGHTNESS], 500),
-    Feature::bit("vrr", "Variable refresh rate", TOGGLES, 0).mode().after(MOTION, 300),
-    Feature::bit("ascr", "Dynamic contrast", TOGGLES, 1).hint("ASCR: changes the backlight with the picture").after(&[BRIGHTNESS, CLARITY], 300),
-    Feature::bit("sniper", "Sniper", TOGGLES, 2).hint("Enlarges the middle of the screen"),
-    Feature::range("elmb", "Clarity level", CLARITY).mask(0x00FF).level().hint("Higher is sharper and darker").after(MOTION, 300),
 ];
 
 /// Saturation of single colours, in the order of a colour wheel.
@@ -252,81 +181,51 @@ static SIX_AXES: &[Feature] = &[
     Feature::range(SIX[5], "Magenta", 0x5E).mask(0x00FF),
 ];
 
-/// ROG calls sharpness VividPixel.
-static VIVID_PIXEL: Feature = Feature::range("sharpness", "Sharpness", 0x87).step(10).hint("VividPixel");
-
 /// Every setting of any line.
 #[cfg(test)]
 pub fn all() -> impl Iterator<Item = &'static Feature> {
-    COMMON.iter().chain(GAMING).chain(GAMING_NEW).chain(SIX_AXES).chain([&VIVID_PIXEL])
+    COMMON.iter().chain(SIX_AXES).chain(gaming::all())
 }
 
 /// The settings this monitor has. Those of `standard.rs` that ASUS does not change are among them.
 pub fn features(kind: Kind, name: &str, caps: &Capabilities) -> Vec<&'static Feature> {
-    let mut out: Vec<&'static Feature> = Vec::new();
-    if kind.line == Line::Gaming && kind.new_table {
-        out.extend(GAMING.iter().chain(GAMING_NEW).chain(SIX_AXES).chain(COMMON));
-        if model(name).starts_with(['P', 'X']) {
-            out.push(&VIVID_PIXEL);
-        }
-        // a timer on some
-        if caps.values(CLARITY).iter().any(|l| l.value == 0x1E) {
-            out.retain(|f| f.id != "elmb");
-        }
+    let mut out: Vec<&'static Feature> = match kind.line {
+        Line::Gaming => gaming::features(kind.table, &model(name), caps),
+        _ => Vec::new(),
+    };
+    let mut add = |more: &'static [Feature]| {
+        let own: Vec<&str> = out.iter().map(|f| f.id).collect();
+        out.extend(more.iter().filter(|f| !own.contains(&f.id)));
+    };
+    // the first table has other settings on these codes
+    if kind.line == Line::Gaming && kind.table != Table::First {
+        add(COMMON);
+        add(SIX_AXES);
     }
-    let own: Vec<&str> = out.iter().map(|f| f.id).collect();
-    out.extend(standard::FEATURES.iter().filter(|f| !own.contains(&f.id)));
+    add(standard::FEATURES);
     out.retain(|f| f.offered(caps));
     out
 }
 
 pub fn locks(kind: Kind) -> fn(&Snapshot, &Feature) -> Option<Lock> {
-    match (kind.line, kind.new_table) {
-        (Line::Gaming, true) => gaming_locks,
+    match (kind.line, kind.table) {
+        (Line::Gaming, Table::First) => gaming::first_locks,
+        (Line::Gaming, _) => gaming::locks,
         _ => |_, _| None,
     }
 }
 
-const COLOUR: [&str; 9] = ["space", "temperature", "red", "green", "blue", "gamma", "saturation", "reset-colours", "temperature"];
+/// Codes that only take commands and never answer.
+pub fn commands(kind: Option<Kind>) -> &'static [u8] {
+    match kind {
+        // there `EC` is the crosshair
+        Some(Kind { table: Table::First, .. }) => &[0xE8],
+        _ => &[0xE8, 0xEB, 0xEC],
+    }
+}
 
 fn lock(by: &'static str, show: &'static str) -> Option<Lock> {
     Some(Lock { by, show })
-}
-
-/// From the XG27ACSR's manual. The monitor does not always say itself that something is locked.
-fn gaming_locks(s: &Snapshot, f: &Feature) -> Option<Lock> {
-    let colour = COLOUR.contains(&f.id) || SIX.contains(&f.id);
-    let is = |list: &[&str]| list.contains(&f.id);
-    if s.hdr_on() && (colour || is(&["mode", "shadows", "brightness", "contrast", "blue-light", "ascr", "elmb", "sniper", "saving"])) {
-        return lock("HDR", "hdr");
-    }
-    let blurred = is(&["brightness", "overdrive", "blue-light", "ascr", "hdr"]);
-    if s.value("elmb").is_some_and(|v| v > 0) && (blurred || is(&["vrr", "sniper"])) {
-        return lock("ELMB", "elmb");
-    }
-    if s.sync_on() && blurred {
-        return lock("ELMB Sync", "elmb");
-    }
-    if f.id == "elmb" && s.value("vrr") == Some(1) {
-        return lock("the variable refresh rate", "vrr");
-    }
-    if let Some(level @ 1..) = s.value("blue-light") {
-        if f.id == "elmb" || (f.id == "brightness" && level >= 4) {
-            return lock("the blue light filter", "blue-light");
-        }
-    }
-    if f.id == "elmb" && s.value("ascr") == Some(1) {
-        return lock("dynamic contrast", "ascr");
-    }
-    match s.value("mode") {
-        Some(SRGB | SRGB_CALIBRATED) if colour || f.id == "contrast" => return lock("the sRGB mode", "mode"),
-        Some(MOBA) if f.id == "saturation" || f.id == "sharpness" || SIX.contains(&f.id) => return lock("the MOBA mode", "mode"),
-        _ => {}
-    }
-    if is(&["red", "green", "blue"]) && s.value("temperature").is_some_and(|t| t != USER_TEMPERATURE) {
-        return lock("the colour temperature. Choose User", "temperature");
-    }
-    None
 }
 
 impl Snapshot {
@@ -347,6 +246,7 @@ impl Snapshot {
 mod tests {
     use super::super::demo::Fake;
     use super::super::tests::Bench;
+    use super::gaming::{MOBA, SRGB};
     use super::*;
 
     #[test]
@@ -355,10 +255,15 @@ mod tests {
         assert_eq!((of("XG27ACSR"), of("ROG PG32UCWM"), of("VG27AQ")), (Some(Line::Gaming), Some(Line::Gaming), Some(Line::Gaming)));
         assert_eq!((of("ProArt PA32QCV"), of("ASUS VA27EHE"), of("MB16AC")), (Some(Line::ProArt), Some(Line::Office), Some(Line::ZenScreen)));
         assert_eq!((of("XREAL_D"), of("GCD01"), of(""), of("ZZ1")), (None, None, None, None));
-        let vcp = |current, max| Some(Vcp { current, max });
-        assert_eq!(kind("XG27ACSR", vcp(0xB1, 0x0214)), Some(Kind { line: Line::Gaming, new_table: true }));
-        assert_eq!(kind("XG27UQ", vcp(0xB1, 0x0112)).map(|k| k.new_table), Some(false));
-        assert_eq!((kind("XG27ACSR", vcp(0x10, 0x0214)), kind("XG27ACSR", None)), (None, None));
+        assert_eq!((of("XG259QNS"), of("ROG XG259QNSR")), (Some(Line::Gaming), Some(Line::Esports)));
+        let first = Capabilities::parse("vcp(DC(03 0B 0D 0E 11 12 13 14))");
+        let none = Capabilities::default();
+        let table = |name, current, max, caps| kind(name, Some(Vcp { current, max }), caps).map(|k| k.table);
+        assert_eq!(kind("XG27ACSR", Some(Vcp { current: 0xB1, max: 0x0214 }), &none), Some(Kind { line: Line::Gaming, table: Table::Newer }));
+        assert_eq!(table("XG27ACSR", 0xB1, 0x0112, &none), Some(Table::Older));
+        assert_eq!((table("XG27ACSR", 0x10, 0x0214, &none), table("XG27UQ", 0, 3, &first)), (None, Some(Table::First)));
+        // a monitor that did not answer is not guessed at
+        assert_eq!((kind("XG27UQ", None, &first), table("PA27", 0, 3, &first)), (None, None));
     }
 
     #[test]
