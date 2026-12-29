@@ -42,7 +42,7 @@ impl Snapshot {
         if self.hdr_on() {
             return Some(Lock { by: "HDR", show: "hdr" });
         }
-        for (id, by) in [("blue-light", "the blue light filter"), ("ascr", "dynamic contrast")] {
+        for (id, by) in [("blue-light", "the blue light filter"), ("ascr", "dynamic contrast"), ("uniform", "uniform brightness")] {
             if self.value(id).is_some_and(|v| v > 0) {
                 return Some(Lock { by, show: id });
             }
@@ -57,6 +57,7 @@ impl<N: Fn(Event)> Worker<N> {
         let missing = "This monitor does not have that setting.";
         let vrr = self.feature("vrr").ok_or(missing)?;
         let elmb = self.feature("elmb").ok_or(missing)?;
+        self.not_cleaning(vrr)?;
         let toggles = self.fresh(TOGGLES)?;
         let clarity = self.fresh(CLARITY)?;
         self.read(super::asus::BLUE_LIGHT);
@@ -100,13 +101,17 @@ impl<N: Fn(Event)> Worker<N> {
         let refresh = u16::from(matches!(to, Frames::Vrr | Frames::Sync));
         if was.0 != refresh {
             let now = self.fresh(TOGGLES)?.current;
-            self.write(vrr, vrr.whole(refresh, now))?;
+            self.write(vrr, vrr.whole(refresh, self.base(vrr, now)))?;
             self.until(TOGGLES, |v| vrr.part_of(v.current) == refresh).map_err(|_| "The variable refresh rate could not be changed.")?;
         }
         if to == Frames::Elmb && was.1 == 0 {
+            let model = self.seen.as_ref().ok_or(super::NO_ANSWER)?.model.clone();
             let ready = self.until(CLARITY, |v| v.max & 0xFF != 0 && v.max & 0xFF != 0xFE).map_err(|_| {
                 // the usual reason, from the manual
-                "ELMB needs a refresh rate above 85 Hz. Choose one in the display settings of your system."
+                match model.knows_sync() {
+                    true => "ELMB needs a refresh rate above 85 Hz. Choose one in the display settings of your system.",
+                    false => "ELMB needs a higher refresh rate, such as 120 Hz. Choose one in the display settings of your system.",
+                }
             })?;
             let level = self.clarity.unwrap_or(USUAL_LEVEL).clamp(1, ready.max & 0xFF);
             self.write(elmb, level)?;

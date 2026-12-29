@@ -48,6 +48,10 @@ enum Tab {
     Colour,
     Motion,
     Overlays,
+    /// Called "Panel care".
+    Care,
+    /// Several inputs at once.
+    Windows,
     Setup,
     /// Called "Device".
     Settings,
@@ -219,6 +223,8 @@ impl App {
             "monitor-colour" => (monitor(), Tab::Colour),
             "monitor-motion" | "monitor-elmb" | "monitor-sync" => (monitor(), Tab::Motion),
             "monitor-overlays" => (monitor(), Tab::Overlays),
+            "monitor-care" => (monitor(), Tab::Care),
+            "monitor-windows" => (monitor(), Tab::Windows),
             "monitor-setup" => (monitor(), Tab::Setup),
             "monitor-device" => (monitor(), Tab::Settings),
             "settings" | "update" | "flashing" | "fw-replug" => (first, Tab::Settings),

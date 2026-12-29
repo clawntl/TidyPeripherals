@@ -4,7 +4,7 @@
 use super::super::feature::{Feature, Lock, Names};
 use super::super::standard::{BLUE, BRIGHTNESS, GREEN, RED, TEMPERATURE};
 use super::super::Snapshot;
-use super::{lock, Table, BLUE_LIGHT, CLARITY, HDR, LEVELS, MODE, MOTION, OVERDRIVE, PICTURE, POWER, SHORTCUTS, SIX, TOGGLES, USER_TEMPERATURE};
+use super::{extras, lock, Table, BLUE_LIGHT, CLARITY, HDR, LEVELS, MODE, MOTION, OVERDRIVE, PICTURE, POWER, SHORTCUTS, SIX, TOGGLES, USER_TEMPERATURE};
 use crate::ddc::caps::Capabilities;
 
 pub const SRGB: u16 = 3;
@@ -197,6 +197,10 @@ pub fn features(table: Table, model: &str, caps: &Capabilities) -> Vec<&'static 
                 out.retain(|f| f.id != "crosshair");
                 out.extend(GAMING_NEW.iter().filter(|f| f.id == "crosshair"));
             }
+            // hours, so the reminder of an OLED
+            if lists(0xF8, 8) {
+                out.retain(|f| f.id != "hdr");
+            }
             // it can be a timer here too, or something not known
             let saves = caps.values(CLARITY);
             if saves.is_empty() || saves.iter().any(|l| l.value > 1) {
@@ -208,6 +212,8 @@ pub fn features(table: Table, model: &str, caps: &Capabilities) -> Vec<&'static 
         out.push(&VIVID_PIXEL);
     }
     out.push(&HUE);
+    // version 1 has HDR where the others have the reminder
+    out.extend(extras::features(caps).filter(|f| table == Table::Newer || !["clean-reminder", "care-move"].contains(&f.id)));
     out
 }
 
@@ -229,7 +235,11 @@ pub fn locks(s: &Snapshot, f: &Feature) -> Option<Lock> {
     if s.hdr_on() && (colour || is(&["mode", "shadows", "brightness", "contrast", "blue-light", "ascr", "elmb", "sniper", "saving"])) {
         return lock("HDR", "hdr");
     }
-    let blurred = is(&["brightness", "overdrive", "blue-light", "ascr", "hdr"]);
+    if let Some(lock) = extras::locks(s, f) {
+        return Some(lock);
+    }
+    // an OLED has no backlight to flash
+    let blurred = if s.model.feature("uniform").is_some() { is(&["blue-light", "hdr"]) } else { is(&["brightness", "overdrive", "blue-light", "ascr", "hdr"]) };
     if s.value("elmb").is_some_and(|v| v > 0) && (blurred || is(&["vrr", "sniper"])) {
         return lock("ELMB", "elmb");
     }

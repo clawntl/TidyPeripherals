@@ -108,6 +108,7 @@ impl Fake {
         for code in missing {
             fake.values.insert(code, Vcp::default());
         }
+        fake.settle();
         fake.factory = fake.values.clone();
         fake
     }
@@ -144,7 +145,11 @@ impl Fake {
             self.faults.push(format!("{code:02X} is not advertised"));
             return;
         }
-        let changed = old.current ^ value;
+        let mut changed = old.current ^ value;
+        if code == asus::TOGGLES && value & asus::extras::CLEAN == 0 {
+            // that one is a command
+            changed &= !asus::extras::CLEAN;
+        }
         let parts: Vec<u16> = self.parts.iter().filter(|(c, _)| *c == code).map(|(_, m)| *m).collect();
         if !parts.is_empty() && !parts.iter().any(|m| changed & !m == 0) {
             self.faults.push(format!("{code:02X}: {:04X} became {value:04X}, more than one setting", old.current));
@@ -201,6 +206,10 @@ impl Fake {
                     self.blink();
                 }
             }
+            0xF4 if self.table == Some(Table::Newer) => {
+                self.current(code, value);
+                self.blink();
+            }
             _ if self.only_takes(code) => {}
             _ => self.current(code, value),
         }
@@ -227,17 +236,50 @@ impl Fake {
 
     /// What one setting does to the others, as watched on the owner's monitor.
     fn settle(&mut self) {
-        // only where EE is the clarity of ELMB
-        if self.edid.name != "XG27ACSR" {
+        let listed: Vec<u16> = self.caps.values(0xEE).iter().map(|l| l.value).collect();
+        // only where EE is ELMB
+        if self.table != Some(Table::Newer) || !self.caps.has(0xEE) || listed.contains(&0x1E) {
             return;
         }
+        // with two inputs, or none
+        if self.caps.has(0xF5) {
+            let both = self.get(0xF4).current > 0;
+            let was = self.get(0xF5).current;
+            let main = self.get(0x60).current;
+            let first = was == 0;
+            self.values.insert(
+                0xF5,
+                if both {
+                    Vcp {
+                        current: if first {
+                            if main == 0x0F {
+                                0x110F
+                            } else {
+                                0x0F00 | main
+                            }
+                        } else {
+                            was
+                        },
+                        max: 0x1A1A,
+                    }
+                } else {
+                    Vcp::default()
+                },
+            );
+            self.values.insert(0xF7, if both { Vcp { current: self.get(0xF7).current.max(1), max: 0x0403 } } else { Vcp::default() });
+        }
+        let top = listed.iter().copied().max().unwrap_or(5);
         let vrr = self.get(0xFD).current & 1 != 0;
         let (elmb, blue) = (self.get(0xEE).current, self.get(0xE6).current);
         if vrr {
             self.values.insert(0xEE, Vcp { current: 0, max: 0 });
         } else {
-            let max = if self.slow || (blue > 0 && elmb == 0) { 0 } else { 5 };
+            let max = if self.slow || (blue > 0 && elmb == 0) { 0 } else { top };
             self.values.insert(0xEE, Vcp { current: elmb, max });
+        }
+        // what it does to others was only watched there
+        if self.edid.name != "XG27ACSR" {
+            return;
         }
         let on = !vrr && elmb > 0;
         if on {

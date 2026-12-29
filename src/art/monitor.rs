@@ -117,7 +117,7 @@ pub fn frames(p: &Painter, area: Rect, frames: Frames, t: &Theme, named: bool) {
     let light = line.with_max_y(line.top() + high);
     let row = line.with_min_y(light.bottom() + gap);
     if named {
-        words(p, pos2(area.left(), light.center().y), Align2::LEFT_CENTER, "Backlight", t.dim);
+        words(p, pos2(area.left(), light.center().y), Align2::LEFT_CENTER, "Light", t.dim);
         words(p, pos2(area.left(), row.center().y), Align2::LEFT_CENTER, "Frames", t.dim);
     }
     let glow = Color32::from_rgb(246, 196, 84);
@@ -553,5 +553,137 @@ mod tests {
         let blue = |k| i32::from(white_at(k).b()) - i32::from(white_at(k).r());
         assert!(blue(4000.0) < blue(5000.0) && blue(5000.0) < blue(6500.0) && blue(6500.0) < blue(9300.0));
         assert_eq!(white_at(20000.0), white_at(10000.0));
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Panel care, two inputs, and the light on the back
+
+fn screen(p: &Painter, area: Rect, t: &Theme) {
+    p.rect_filled(area.expand(4.0), 6.0, Color32::from_rgb(30, 32, 37));
+    p.rect_stroke(area.expand(4.0), 6.0, Stroke::new(1.0, t.border), StrokeKind::Outside);
+}
+
+/// The monitor from the side and someone in front of it, with how far it looks for them in cm. 0 is not at
+/// all, None is a distance of their own.
+pub fn distance(p: &Painter, area: Rect, cm: Option<u16>, t: &Theme) {
+    let floor = area.bottom() - 18.0;
+    let left = area.left() + 24.0;
+    let at = |cm: f32| left + 10.0 + (area.width() - 70.0) * cm / 140.0;
+    p.hline(area.left()..=area.right(), floor, Stroke::new(1.0, t.border));
+    if cm != Some(0) {
+        let reach = at(cm.map_or(75.0, f32::from));
+        let eye = pos2(left + 4.0, area.top() + 26.0);
+        let field = vec![eye, pos2(reach, area.top() + 2.0), pos2(reach, floor)];
+        p.add(Shape::convex_polygon(field, t.accent.gamma_multiply(0.18), Stroke::NONE));
+        p.vline(reach, area.top() + 2.0..=floor, Stroke::new(1.5, t.accent));
+    }
+    // the monitor
+    p.rect_filled(Rect::from_min_max(pos2(left - 4.0, area.top() + 6.0), pos2(left + 3.0, floor - 16.0)), 2.0, t.text);
+    p.rect_filled(Rect::from_min_max(pos2(left - 8.0, floor - 34.0), pos2(left - 4.0, floor)), 0.0, t.dim);
+    p.rect_filled(Rect::from_min_max(pos2(left - 16.0, floor - 3.0), pos2(left + 10.0, floor)), 1.0, t.dim);
+    // someone, always at the same place
+    let x = at(50.0);
+    p.circle_filled(pos2(x, area.top() + 20.0), 9.0, t.dim);
+    p.rect_filled(Rect::from_min_max(pos2(x - 12.0, area.top() + 32.0), pos2(x + 12.0, floor)), CornerRadius { nw: 10, ne: 10, sw: 0, se: 0 }, t.dim);
+    for far in [60, 90, 120] {
+        let ink = if cm == Some(far) { t.accent } else { t.dim };
+        words(p, pos2(at(f32::from(far)), floor + 9.0), Align2::CENTER_CENTER, &format!("{far} cm"), ink);
+    }
+}
+
+/// A screen whose picture is shifted now and then. The shift is drawn much larger than it is.
+pub fn screen_move(p: &Painter, area: Rect, level: u16, t: &Theme) {
+    let high = area.height() - 14.0;
+    let case = Rect::from_center_size(area.center(), vec2(high * 16.0 / 9.0, high));
+    screen(p, case, t);
+    let p = &p.with_clip_rect(case.intersect(p.clip_rect()));
+    let by = 4.0 * f32::from(level.min(3));
+    let place = case.shrink(14.0);
+    if by > 0.0 {
+        for d in [vec2(-by, -by * 0.6), vec2(by, by * 0.6)] {
+            p.rect_stroke(place.translate(d), 2.0, Stroke::new(1.0, t.accent.gamma_multiply(0.8)), StrokeKind::Inside);
+        }
+    }
+    mode_scene(p, place, "User");
+}
+
+/// The screen with one input or several.
+pub fn layout(p: &Painter, area: Rect, layout: u16, t: &Theme) {
+    let high = area.height().min(area.width() * 9.0 / 16.0) - 8.0;
+    let case = Rect::from_center_size(area.center(), vec2(high * 16.0 / 9.0, high));
+    screen(p, case, t);
+    let second = Color32::from_gray(150);
+    let fill = |r: Rect, ink: Color32| _ = p.rect_filled(r, 2.0, ink);
+    let small = case.size() * 0.36;
+    let edge = 3.0;
+    // where the left picture ends
+    let split = |part: f32| {
+        let x = egui::lerp(case.x_range(), part);
+        fill(case.with_max_x(x - 1.0), t.primary);
+        fill(case.with_min_x(x + 1.0), second);
+    };
+    let inset = |right: bool, bottom: bool| {
+        fill(case, t.primary);
+        let x = if right { case.right() - small.x - edge } else { case.left() + edge };
+        let y = if bottom { case.bottom() - small.y - edge } else { case.top() + edge };
+        fill(Rect::from_min_size(pos2(x, y), small), second);
+    };
+    match layout {
+        1 => inset(true, false),
+        2 => inset(false, false),
+        3 => inset(true, true),
+        4 => inset(false, true),
+        5 => split(0.5),
+        6 => split(0.68),
+        7 => split(0.32),
+        _ => fill(case, t.primary),
+    }
+}
+
+/// The back of the monitor with its light, by the number of the effect and the name of the colour.
+pub fn aura(p: &Painter, area: Rect, effect: u16, colour: &str, t: &Theme) {
+    let one = match colour {
+        "Red" => Color32::from_rgb(255, 64, 58),
+        "Yellow" => Color32::from_rgb(250, 208, 60),
+        "Green" => Color32::from_rgb(70, 220, 96),
+        "Cyan" => Color32::from_rgb(64, 214, 232),
+        "Blue" => Color32::from_rgb(70, 120, 255),
+        "Magenta" => Color32::from_rgb(232, 74, 214),
+        _ => Color32::from_gray(225),
+    };
+    let wheel = [
+        Color32::from_rgb(255, 70, 60),
+        Color32::from_rgb(250, 208, 60),
+        Color32::from_rgb(70, 220, 96),
+        Color32::from_rgb(64, 214, 232),
+        Color32::from_rgb(70, 120, 255),
+        Color32::from_rgb(232, 74, 214),
+    ];
+    let high = area.height() - 14.0;
+    let case = Rect::from_center_size(area.center(), vec2(high * 1.8, high));
+    let body = if t.dark { Color32::from_rgb(46, 49, 57) } else { Color32::from_rgb(70, 74, 84) };
+    p.add(shadow(case.width()).as_shape(case, 10));
+    p.rect_filled(case, 10, body);
+    let c = case.center();
+    let r = high * 0.27;
+    p.circle_filled(c, r + 7.0, lerp_colour(body, Color32::BLACK, 0.3));
+    let steps = 36;
+    for i in 0..steps {
+        let turn = |n: i32| c + r * egui::Vec2::angled(std::f32::consts::TAU * n as f32 / steps as f32);
+        let ink = match effect {
+            0 => lerp_colour(body, Color32::BLACK, 0.55),
+            // these have every colour
+            1..=3 => {
+                let at = i as f32 / steps as f32 * wheel.len() as f32;
+                let n = at as usize;
+                lerp_colour(wheel[n], wheel[(n + 1) % wheel.len()], at.fract())
+            }
+            _ => one,
+        };
+        if effect > 0 {
+            p.line_segment([turn(i), turn(i + 1)], Stroke::new(14.0, ink.gamma_multiply(0.18)));
+        }
+        p.line_segment([turn(i), turn(i + 1)], Stroke::new(5.0, ink));
     }
 }

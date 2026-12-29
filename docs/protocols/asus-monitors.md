@@ -216,6 +216,14 @@ As above, with these differences: power saving, ASCR and HDR mode as in "Two tab
 | `FD` | bit B, C | Dim the taskbar, dim split-screen edges | switches | App, Ref, DT | Confirmed |
 | `FD` | bit D, E | Outer dimming, whole-screen dimming | switches | App, Ref, DT | Confirmed |
 
+**Bit 4 of `FD` is a command.** Some monitors do not take it back after the cleaning (AD). So OpenPeriph sends it only
+to start the cleaning. In every other change of `FD` it is 0, whatever was read. That is the one exception to "write the
+rest back". For ten minutes after a start, nothing is written to `FD` at all.
+
+From the menus of the PG32UCWM and PG27UCWM (DT): uniform brightness locks ELMB and the blue light filter. ELMB locks
+VRR, uniform brightness, blue light, logo detection, HDR mode, sniper and showing two inputs, and it needs 120 Hz.
+On the PG27UCWM `E2` read 0205 with HDR off, in its 24.5" and square modes.
+
 `FD` bit 6 means overclocking, and bit B a second frame rate boost, only on ASUS's glasses and their dock.
 
 ## ProArt
@@ -295,6 +303,12 @@ No capabilities string of such a monitor was found in any source.
 | `F6` | picture modes: low the main one, high the second | inputs of the third and fourth picture |
 | `F7` | low size of the small picture, 1 small, 2 middle, 3 large; high which one is heard | the same |
 | `F8` | pixel cleaning reminder on OLED | presets: low the main one, high the second |
+
+While `F4` is 0, `F5` to `F7` read 0 of 0 on the PG27UCWM (DT), so they cannot be changed before. Some monitors list no
+values for `F5`; then those of `60` count.
+
+OpenPeriph does not offer `F6` and the upper half of `F7`: the PG32UCWM lists 0000, 0100 and 0200 as the upper half
+of `F6`, which are colour spaces in `DC` and not picture modes, and 0 to 4 for `F7`, whose meaning is not known.
 
 `F4` is offered up to its maximum: 5 has only the equal split, 6 one of the others, 7 and up both.
 

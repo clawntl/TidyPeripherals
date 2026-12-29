@@ -15,13 +15,14 @@ fn says(way: Frames) -> &'static str {
     match way {
         Frames::Off => "Frames are shown at a steady pace. One that comes late can tear.",
         Frames::Vrr => "Each frame is shown as soon as it is ready, so nothing tears. Also called Adaptive-Sync.",
-        Frames::Elmb => "The backlight flashes once for each frame, so moving things are sharp. It is darker, and some people see it flicker.",
+        Frames::Elmb => "The light flashes once for each frame, so moving things are sharp. It is darker, and some people see it flicker.",
         Frames::Sync => "Both at once: no tearing and little blur. Only the monitor's own menu can switch it.",
     }
 }
 
 pub fn page(ui: &mut Ui, m: &mut MonitorState) {
     let frames = m.on(Tab::Motion).find(|c| c.title == "Frames");
+    let more = m.on(Tab::Motion).find(|c| c.title == "More frames");
     look::scroll(ui, "motion", |ui| {
         if m.has("vrr") && m.has("elmb") {
             tidy_ui::card(ui, Some("How frames are shown"), |ui| m.frames_card(ui));
@@ -30,6 +31,9 @@ pub fn page(ui: &mut Ui, m: &mut MonitorState) {
         }
         if m.has("overdrive") {
             tidy_ui::card(ui, Some("Pixel speed"), |ui| m.speed_card(ui));
+        }
+        if let Some(c) = more {
+            tidy_ui::card(ui, Some(c.title), |ui| m.settings(ui, c.ids));
         }
         m.menu_only(ui, Tab::Motion);
     });
@@ -59,8 +63,11 @@ impl MonitorState {
         ui.horizontal(|ui| {
             let gap = 10.0;
             ui.spacing_mut().item_spacing.x = gap;
-            let wide = (ui.available_width() - 3.0 * gap) / 4.0;
-            for (way, name, short) in WAYS {
+            // others may have ELMB Sync too, but how to tell is not known
+            let sync = self.snap.as_ref().is_some_and(|s| s.model.knows_sync());
+            let ways = if sync { &WAYS[..] } else { &WAYS[..3] };
+            let wide = (ui.available_width() - (ways.len() - 1) as f32 * gap) / ways.len() as f32;
+            for &(way, name, short) in ways {
                 let t = Theme::of(ui.ctx());
                 let draw = |ui: &Ui, area: Rect| art::frames(ui.painter(), area, way, &t, false);
                 if controls::picture_card(ui, name, short, way == now, vec2(wide, 92.0), draw).clicked() {
@@ -72,7 +79,7 @@ impl MonitorState {
         ui.add_space(12.0);
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::hover());
         art::frames(ui.painter(), rect, now, &Theme::of(ui.ctx()), true);
-        response.widget_info(|| WidgetInfo::labeled(Role::Image, true, format!("Backlight and frames over time: {}", says(now))));
+        response.widget_info(|| WidgetInfo::labeled(Role::Image, true, format!("Light and frames over time: {}", says(now))));
         ui.add_space(8.0);
         look::text(ui, says(now), Tone::Plain);
 
@@ -85,7 +92,8 @@ impl MonitorState {
             look::small(ui, e, Tone::Error);
         }
         ui.add_space(6.0);
-        if now == Frames::Elmb && self.frames.is_none() {
+        let levels = self.snap.as_ref().zip(self.feature("elmb")).is_some_and(|(s, f)| s.top(f) > 1);
+        if now == Frames::Elmb && levels && self.frames.is_none() {
             tidy_ui::rule(ui);
             if let Some(f) = self.feature("elmb") {
                 self.setting(ui, f);

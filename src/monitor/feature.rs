@@ -1,6 +1,8 @@
 //! What a setting of a monitor is: where it is kept, what it can be, and how to read a value out of an answer
 //! and put one into a request. The settings themselves are in `standard.rs` and `asus.rs`.
 
+use std::borrow::Cow;
+
 use crate::ddc::caps::{Capabilities, Listed};
 use crate::ddc::Vcp;
 
@@ -79,6 +81,8 @@ pub struct Feature {
     pub status: Status,
     /// The monitor's menu shows it this many times as large, if its maximum is not above the second number.
     pub times: (u16, u16),
+    /// Where the monitor lists nothing for it: the code whose values it takes. 0 for none.
+    pub like: u8,
 }
 
 impl Feature {
@@ -98,6 +102,7 @@ impl Feature {
             listed: false,
             status: Status::Sure,
             times: (1, 0),
+            like: 0,
         }
     }
 
@@ -204,6 +209,22 @@ impl Feature {
         self
     }
 
+    pub const fn like(mut self, code: u8) -> Feature {
+        self.like = code;
+        self
+    }
+
+    /// What the monitor lists for it.
+    fn listing<'a>(&self, caps: &'a Capabilities) -> Cow<'a, [Listed]> {
+        let own = caps.values(self.code);
+        if !own.is_empty() || self.like == 0 {
+            return Cow::Borrowed(own);
+        }
+        let upper = self.mask == 0xFF00;
+        let moved = |l: &Listed| Listed { value: if upper { l.value << 8 } else { l.value }, long: upper };
+        Cow::Owned(caps.values(self.like).iter().map(moved).collect())
+    }
+
     fn one_bit(&self) -> bool {
         self.mask.is_power_of_two()
     }
@@ -229,7 +250,7 @@ impl Feature {
             return State::Value(value);
         }
         // ASUS monitors answer 0xFE for "not now". A value above the maximum is one everywhere.
-        let not_now = value == 0xFE && (max < 0xFE || (self.level && max == 0xFE));
+        let not_now = (value == 0xFE && max < 0xFE) || (self.level && max == 0xFE);
         if not_now || (self.level && max == 0) {
             return State::Locked;
         }
@@ -238,21 +259,21 @@ impl Feature {
 
     /// Whether the monitor has this setting, going by what it lists.
     pub fn offered(&self, caps: &Capabilities) -> bool {
-        let list = caps.values(self.code);
+        let list = &*self.listing(caps);
         caps.has(self.code)
             && match self.shape {
                 Shape::Range { .. } | Shape::Fact => true,
                 Shape::Action(values) => values.iter().any(|v| self.action_allowed(list, *v)),
                 Shape::Switch { on, .. } => self.switch_allowed(list, on),
                 // without a list, its value can be shown
-                Shape::Choice { .. } if list.is_empty() => !self.shared || self.level,
+                Shape::Choice { .. } if list.is_empty() => !self.shared || (self.level && self.like == 0),
                 Shape::Choice { names, other } => !other.is_empty() || names.iter().any(|(v, _)| self.lists(list, *v)),
             }
     }
 
     /// Whether this value may be written.
     pub fn allows(&self, caps: &Capabilities, now: Option<Vcp>, value: u16) -> bool {
-        let list = caps.values(self.code);
+        let list = &*self.listing(caps);
         let below_max = now.is_some_and(|n| value <= self.part_of(n.max));
         caps.has(self.code)
             && match self.shape {
@@ -262,6 +283,10 @@ impl Feature {
                 Shape::Action(values) => values.contains(&value) && self.action_allowed(list, value),
                 Shape::Switch { off, on } => (value == off || value == on) && self.switch_allowed(list, value),
                 Shape::Choice { names, other } => {
+                    // `E2(01 02 03)` leaves out the upper half. Then its maximum has to have one
+                    if self.mask == 0xFFFF && value > 0xFF && !list.iter().any(|l| l.long) && now.is_none_or(|n| n.max <= 0xFF) {
+                        return false;
+                    }
                     let known = !other.is_empty() || names.iter().any(|(v, _)| *v == value);
                     known && if list.is_empty() { self.level && below_max } else { self.lists(list, value) }
                 }
@@ -269,6 +294,9 @@ impl Feature {
     }
 
     fn action_allowed(&self, list: &[Listed], value: u16) -> bool {
+        if self.shared && self.one_bit() {
+            return self.switch_allowed(list, value);
+        }
         self.lists(list, value) || (list.is_empty() && !self.listed)
     }
 
@@ -300,7 +328,7 @@ impl Feature {
         let Shape::Choice { names, other } = self.shape else { return Vec::new() };
         let mut out: Vec<(u16, String)> = names.iter().filter(|(v, _)| self.allows(caps, now, *v)).map(|(v, n)| (*v, n.to_string())).collect();
         if !other.is_empty() {
-            for l in caps.values(self.code) {
+            for l in self.listing(caps).iter() {
                 let v = self.part_of(l.value);
                 if !out.iter().any(|(o, _)| *o == v) && self.allows(caps, now, v) {
                     out.push((v, self.called(v)));
@@ -312,7 +340,7 @@ impl Feature {
 
     /// The step of a slider: what the monitor lists, or its own.
     pub fn slider_step(&self, caps: &Capabilities) -> u16 {
-        let mut listed: Vec<u16> = caps.values(self.code).iter().map(|l| self.part_of(l.value)).collect();
+        let mut listed: Vec<u16> = self.listing(caps).iter().map(|l| self.part_of(l.value)).collect();
         listed.sort_unstable();
         let steps: Vec<u16> = listed.windows(2).map(|w| w[1] - w[0]).collect();
         match (self.shape, steps.first()) {

@@ -23,6 +23,11 @@ pub fn control(ui: &mut Ui, f: &Feature, snap: &Snapshot, value: u16) -> Option<
             let mut is_on = value == on;
             tidy_ui::switch(ui, f.name, &mut is_on).changed().then_some(if is_on { on } else { off })
         }
+        // the switch of a setting that has levels on other monitors
+        Shape::Choice { .. } if matches!(&snap.options(f)[..], [(0, off), (1, on)] if off == "Off" && on == "1") => {
+            let mut is_on = value == 1;
+            tidy_ui::switch(ui, f.name, &mut is_on).changed().then_some(u16::from(is_on))
+        }
         Shape::Choice { .. } => choice(ui, f.name, value, &f.called(value), &snap.options(f)),
         _ => {
             look::text(ui, &f.called(value), Tone::Plain);

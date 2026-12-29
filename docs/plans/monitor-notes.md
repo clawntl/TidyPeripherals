@@ -88,7 +88,21 @@ What differed from the plan, what was decided on the way, and what is still open
 - No string of a monitor with table version 1 is known. Its settings are from the study only, with a made-up test.
 - `--monitor NAME` shows one of the simulated monitors. Values nobody has read are made up; `samples.rs` says which.
 
+- **OLED:** offered bit by bit, by what `FD` lists. The start of the pixel cleaning is the one bit that is not written
+  back as it was read, see `asus-monitors.md`.
+- **ELMB Sync** is only told apart on the XG27ACSR. On others something else may lock the blue light filter, so its card
+  is not shown there.
+- **Two inputs** are changed one setting at a time, not in ASUS's order of three writes. The picture modes of the two
+  and which one is heard are left out: what the monitors list does not fit what the app does.
+- Left out for want of facts: triple mode (`4B`), the position sensor (`21` to `2F`), aspect control on esports
+  models (`D3`), colour weakness (`49`).
+- The values of the PG34WCDM, PG32UCDM, XG27ACDNG and XG27ACDMS, and some of the PG32UCWM, are made up. The XG27AQDMES was
+  added because all of its values are known.
+
 ## Open points
+
+- **PG27UCWM with a smaller picture:** in its 24.5" and square modes it says "Dolby Vision" while HDR is off. OpenPeriph
+  then takes HDR for on and locks some settings that could be changed.
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.
   That includes the udev rule that loads `i2c-dev`.

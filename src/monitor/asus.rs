@@ -6,6 +6,7 @@
 //! display-toolkit (github.com/feffelicious/display-toolkit, MIT, © 2026 Feffelicious and contributors), checked
 //! against ASUS's reference. See docs/third-party.md.
 
+pub mod extras;
 pub mod gaming;
 
 use super::feature::{Feature, Lock, Names};
@@ -184,7 +185,7 @@ static SIX_AXES: &[Feature] = &[
 /// Every setting of any line.
 #[cfg(test)]
 pub fn all() -> impl Iterator<Item = &'static Feature> {
-    COMMON.iter().chain(SIX_AXES).chain(gaming::all())
+    COMMON.iter().chain(SIX_AXES).chain(gaming::all()).chain(extras::OLED).chain(extras::MORE)
 }
 
 /// The settings this monitor has. Those of `standard.rs` that ASUS does not change are among them.
@@ -228,6 +229,13 @@ fn lock(by: &'static str, show: &'static str) -> Option<Lock> {
     Some(Lock { by, show })
 }
 
+impl super::Model {
+    /// Whether it is known how to tell that ELMB Sync is on. On others something else could lock the blue light filter.
+    pub fn knows_sync(&self) -> bool {
+        self.name == "XG27ACSR"
+    }
+}
+
 impl Snapshot {
     /// Whether the monitor is showing HDR.
     pub fn hdr_on(&self) -> bool {
@@ -237,8 +245,7 @@ impl Snapshot {
     /// ELMB Sync cannot be read. But it locks the blue light filter, which nothing else does while VRR is on.
     pub fn sync_on(&self) -> bool {
         let locked = self.vcp(BLUE_LIGHT).is_some_and(|v| v.max == 0) && self.model.feature("blue-light").is_some();
-        let uniform = self.model.caps.values(TOGGLES).iter().any(|l| l.value & 0x40 != 0);
-        locked && self.value("vrr") == Some(1) && self.model.feature("elmb").is_some() && !self.hdr_on() && !uniform
+        self.model.knows_sync() && locked && self.value("vrr") == Some(1) && !self.hdr_on()
     }
 }
 

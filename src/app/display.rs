@@ -2,6 +2,7 @@
 //! monitor's worker thread (`crate::monitor`), as with QMK keyboards. One file per page is in `display/`; the
 //! modules are not called `monitor` because `crate::monitor` is.
 
+mod care;
 mod colour;
 mod controls;
 mod device;
@@ -45,6 +46,7 @@ pub const CARDS: &[Card] = &[
     card(Tab::Picture, true, "Detail", &["sharpness", "smart-pixel"]),
     card(Tab::Picture, true, "Comfort", &["blue-light"]),
     card(Tab::Picture, true, "HDR", &["hdr"]),
+    card(Tab::Picture, true, "Assistants", &["ai-mode", "ai-map"]),
     card(Tab::Colour, false, "Range", &["space"]),
     card(Tab::Colour, false, "White", &["temperature", "red", "green", "blue"]),
     card(Tab::Colour, true, "Tone", &["gamma"]),
@@ -60,9 +62,19 @@ pub const CARDS: &[Card] = &[
     card(Tab::Overlays, false, "Crosshair", &["crosshair", "crosshair-x", "crosshair-y"]),
     card(Tab::Overlays, false, "Counters", &["fps", "timer", "move", "counter-x", "counter-y"]),
     card(Tab::Overlays, false, "Aim", &["sniper", "alignment"]),
+    card(Tab::Motion, false, "More frames", &["boost", "rapid"]),
+    card(Tab::Care, false, "Less light where nothing moves", &["care-level", "dim-still", "dim-logo", "dim-taskbar", "dim-edges", "dim-outer", "dim-all", "clear-pixel"]),
+    card(Tab::Care, false, "Light", &["uniform", "anti-flicker"]),
+    card(Tab::Care, true, "Pixel cleaning", &["clean", "clean-reminder"]),
+    card(Tab::Care, true, "Movement", &["care-move"]),
+    card(Tab::Care, true, "Presence", &["near", "near-minutes", "near-sense"]),
+    card(Tab::Windows, false, "Layout", &["windows"]),
+    card(Tab::Windows, false, "Inputs", &["window-main", "window-second", "window-size"]),
     card(Tab::Setup, false, "Input", &["input", "auto-input"]),
     card(Tab::Setup, false, "Sound", &["volume", "mute"]),
     card(Tab::Setup, false, "Power", &["saving", "power-light", "power"]),
+    card(Tab::Setup, false, "USB", &["kvm"]),
+    card(Tab::Setup, true, "Light on the back", &["aura", "aura-colour"]),
     card(Tab::Setup, true, "Buttons", &["key-1", "key-2", "power-lock", "key-lock"]),
     card(Tab::Setup, true, "Menu", &["language", "menu-time", "menu-clear", "menu"]),
     card(Tab::Settings, false, "Facts", &["hours", "table"]),
@@ -79,8 +91,16 @@ const MENU_ONLY: &[(Tab, &str, &str)] = &[
     (Tab::Setup, "DisplayPort version, DSC, Power Sync", "The monitor does not offer them to the PC"),
 ];
 
-const TABS: [(Tab, &str); 6] =
-    [(Tab::Picture, "Picture"), (Tab::Colour, "Colour"), (Tab::Motion, "Motion"), (Tab::Overlays, "Overlays"), (Tab::Setup, "Setup"), (Tab::Settings, "Device")];
+const TABS: [(Tab, &str); 8] = [
+    (Tab::Picture, "Picture"),
+    (Tab::Colour, "Colour"),
+    (Tab::Motion, "Motion"),
+    (Tab::Overlays, "Overlays"),
+    (Tab::Care, "Panel care"),
+    (Tab::Windows, "Windows"),
+    (Tab::Setup, "Setup"),
+    (Tab::Settings, "Device"),
+];
 
 /// How far looking for a change made in the monitor's own menu is.
 #[derive(Default)]
@@ -205,7 +225,13 @@ impl MonitorState {
 
     /// Changes a setting, or asks first where that is needed.
     fn choose(&mut self, f: &'static Feature, value: u16) {
-        if f.id == "input" && setup::leaves(&self.connector, f, self.value("input"), value) {
+        let away = match f.id {
+            "input" => setup::leaves(&self.connector, f, self.value("input"), value),
+            "window-main" => setup::leaves(&self.connector, f, self.value("window-main"), value),
+            "kvm" | "boost" => true,
+            _ => false,
+        };
+        if away {
             self.ask = Some(Danger::Choose(f.id, value));
         } else {
             self.set(f.id, value);
@@ -300,7 +326,8 @@ impl MonitorState {
     /// The cards of a page in two columns, or below each other where there is less room.
     fn cards(&mut self, ui: &mut Ui, tab: Tab) {
         let own = |c: &Card| match c.title {
-            "Picture mode" => false,
+            // these have a page of their own making
+            "Picture mode" | "Layout" => false,
             // it is only there while the monitor shows HDR
             "HDR" => self.snap.as_ref().is_some_and(|s| s.hdr_on()),
             // on the drawing of the back
@@ -374,6 +401,7 @@ impl MonitorState {
             if f.id == "shadows" {
                 self.shadow_picture(ui);
             }
+            self.care_picture(ui, f.id);
         }
     }
 
@@ -403,7 +431,11 @@ impl MonitorState {
             }
             ui.add_enabled_ui(lock.is_none(), |ui| match (f.shape, value) {
                 (Shape::Action(_), _) => {
-                    let words = if f.id == "power" { "Turn off\u{2026}" } else { "Reset\u{2026}" };
+                    let words = match f.id {
+                        "power" => "Turn off\u{2026}",
+                        "clean" => "Clean\u{2026}",
+                        _ => "Reset\u{2026}",
+                    };
                     if tidy_ui::button(ui, words, Button::Normal).clicked() {
                         ask = Some(Danger::Monitor(f.id));
                     }
@@ -477,6 +509,7 @@ pub fn demo_drivers(page: &str, name: &str) -> Vec<Arc<dyn Driver>> {
         }
         "monitor-sync" => first.put(monitor::asus::BLUE_LIGHT, 0, 0),
         "monitor-hdr" => first.put(monitor::asus::HDR, 0x0102, 0x0103),
+        "monitor-windows" => first.put(0xF4, 1, 5),
         "monitor-overlays" => {
             for (code, value, max) in [(0xE3, 10, 15), (0xEA, 2, 2), (0xE4, 1, 5)] {
                 first.put(code, value, max);
@@ -600,6 +633,8 @@ impl App {
             Tab::Colour => colour::page(ui, &mut m),
             Tab::Motion => motion::page(ui, &mut m),
             Tab::Overlays => overlays::page(ui, &mut m),
+            Tab::Care => care::page(ui, &mut m),
+            Tab::Windows => care::windows_page(ui, &mut m),
             Tab::Setup => setup::page(ui, &mut m),
             _ => picture::page(ui, &mut m),
         }

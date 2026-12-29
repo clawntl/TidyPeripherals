@@ -19,7 +19,6 @@ pub enum Danger {
     Bootloader,
     /// An action of a monitor.
     Monitor(&'static str),
-    /// Another input of a monitor.
     /// A value of a setting that takes the picture away from this PC, or something else with it.
     Choose(&'static str, u16),
     /// A setting that is known from one source only, and the value to try.
@@ -43,10 +42,24 @@ impl Danger {
             Danger::Monitor("reset-mode") => {
                 ("Reset this picture mode?", "Its own settings go back to how the monitor came. The other modes stay as they are.", "Reset it")
             }
+            Danger::Monitor("clean") => {
+                ("Clean the pixels?", "The screen stays dark for about 6 minutes. Leave the monitor switched on until the picture is back.", "Clean them")
+            }
             Danger::Monitor(_) => ("Reset the monitor?", "Every setting goes back to how the monitor came, also those that are only in its own menu.", "Reset it"),
             Danger::Try(..) => {
                 ("Try this setting?", "It is known from one source only. It is changed once and read back, and then you say whether the monitor did it.", "Try it")
             }
+            Danger::Choose("kvm", _) => ("Switch the KVM?", "What is plugged into the monitor goes to another computer. The picture can go with it.", "Switch"),
+            Danger::Choose("boost", _) => (
+                "Change the frame rate boost?",
+                "The screen goes dark for some seconds and comes back with another resolution. Windows that are open can end up elsewhere.",
+                "Change it",
+            ),
+            Danger::Choose("windows", _) => (
+                "Show two inputs at once?",
+                "The picture of this PC gets smaller, or goes away if another input is the main one. The monitor's own buttons bring it back.",
+                "Show both",
+            ),
             Danger::Choose(..) => ("Switch to another input?", "The picture of this PC goes away. The monitor's own buttons bring it back.", "Switch"),
         }
     }

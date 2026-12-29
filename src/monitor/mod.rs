@@ -27,6 +27,8 @@ pub use frames::Frames;
 
 use feature::{After, Feature, Lock, Settle, Shape, State, Status};
 
+/// How long the cleaning of an OLED panel is left alone. ASUS says about 6 minutes.
+pub const CLEANING: Duration = Duration::from_secs(600);
 pub const NO_ANSWER: &str = "This monitor does not answer. Turn on DDC/CI in its menu, and close other monitor apps.";
 
 /// Before a change is read back.
@@ -322,6 +324,8 @@ struct Worker<N: Fn(Event)> {
     clarity: Option<u16>,
     /// The setting that is being tried, and the value it had.
     trial: Option<(&'static str, u16)>,
+    /// When the panel started to clean its pixels.
+    cleaning: Option<Duration>,
     /// The window has let go of the monitor.
     left: bool,
 }
@@ -329,7 +333,22 @@ struct Worker<N: Fn(Event)> {
 impl<N: Fn(Event)> Worker<N> {
     fn new(start: Start, rx: Receiver<Job>, notify: N) -> Worker<N> {
         let (jobs, reads) = (VecDeque::new(), VecDeque::new());
-        Worker { start, rx, notify, line: None, seen: None, jobs, reads, loading: false, silent: 0, baseline: None, clarity: None, trial: None, left: false }
+        Worker {
+            start,
+            rx,
+            notify,
+            line: None,
+            seen: None,
+            jobs,
+            reads,
+            loading: false,
+            silent: 0,
+            baseline: None,
+            clarity: None,
+            trial: None,
+            cleaning: None,
+            left: false,
+        }
     }
 
     /// Waits for something to do. False when nothing will come any more.
@@ -674,7 +693,27 @@ impl<N: Fn(Event)> Worker<N> {
         Ok(())
     }
 
+    /// What to change a shared code from. The bit that starts the cleaning is never sent along.
+    fn base(&self, f: &Feature, now: u16) -> u16 {
+        let cleans = f.code == asus::TOGGLES && self.feature("clean").is_some();
+        if cleans {
+            now & !asus::extras::CLEAN
+        } else {
+            now
+        }
+    }
+
+    /// Another change to the same code could stop the cleaning of the panel, or start it again.
+    fn not_cleaning(&self, f: &Feature) -> Result<(), String> {
+        let since = self.cleaning.map(|t| self.start.clock.now().saturating_sub(t));
+        if f.code == asus::TOGGLES && since.is_some_and(|t| t < CLEANING) {
+            return Err("The panel is cleaning its pixels. Try again in some minutes.".into());
+        }
+        Ok(())
+    }
+
     fn change(&mut self, f: &'static Feature, value: u16) -> Result<(), String> {
+        self.not_cleaning(f)?;
         let unread = self.seen.as_ref().is_some_and(|s| s.vcp(f.code).is_none());
         let now = if f.shared || (unread && !matches!(f.shape, Shape::Action(_))) { self.fresh(f.code)?.current } else { 0 };
         let seen = self.seen.as_ref().ok_or(NO_ANSWER)?;
@@ -684,8 +723,17 @@ impl<N: Fn(Event)> Worker<N> {
         if !f.allows(&seen.model.caps, seen.vcp(f.code), value) {
             return Err("This monitor does not offer that.".into());
         }
+        let now = self.base(f, now);
+        if let Some((step, wait)) = asus::extras::first(f, f.part_of(now), value) {
+            let whole = f.whole(step, now);
+            self.call(|l| l.set(f.code, whole)).map_err(|e| format!("It could not be changed: {e}."))?;
+            self.start.clock.wait(Duration::from_millis(wait));
+        }
         let whole = f.whole(value, now);
         self.call(|l| l.set(f.code, whole)).map_err(|e| format!("It could not be changed: {e}."))?;
+        if f.id == "clean" {
+            self.cleaning = Some(self.start.clock.now());
+        }
         let result = match f.settle {
             Settle::Unverified => Ok(()),
             Settle::Quick => self.check(f, value),
