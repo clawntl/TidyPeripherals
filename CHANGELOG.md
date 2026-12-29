@@ -14,7 +14,8 @@ turns that heading into the new version, and the section becomes the release not
 - **Copy report** and **Watch for changes** on a monitor's Device page help to add what is missing.
 - Linux: monitors need the module `i2c-dev` and a udev rule. The packages bring them, **Allow access** does it otherwise.
 - **New look**, shared with our other apps: the devices are at the left, a device's pages are tabs, and there are
-  light and dark colours that can follow your desktop. The smoke and picture backgrounds are still there.
+  light and dark colours that can follow your desktop. A picture of your own can still be behind the panels; the smoke
+  background is gone.
 - **Keys:** the keyboard is on top, and what the chosen key does and what it can do instead are below it. A
   search finds keys by name; on QMK keyboards it also takes any keycode, like `LT(2, KC_SPC)`.
 - **Lighting:** the effects are a list, next to a picture of the keyboard in the chosen light.

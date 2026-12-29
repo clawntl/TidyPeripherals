@@ -70,7 +70,7 @@ Keyboards with firmware updates (the SK620) are checked when you plug them in, a
 The app looks and works like our other apps, [CAN Bench](https://github.com/clawntl/can-bench) and
 [Open Logic](https://github.com/clawntl/open-logic): it is built with
 [tidy-kit](https://github.com/clawntl/tidy-kit). **Settings → General** has the theme (light, dark, or as
-your desktop) and what's behind the panels: plain, faint smoke, or a picture of your own.
+your desktop) and what's behind the panels: plain, or a picture of your own.
 
 ## More
 

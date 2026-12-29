@@ -1,5 +1,5 @@
-//! What can be behind the panels: smoke, or a picture of the user's own. The panels then let a part of it
-//! show through; without it they are those of tidy-ui.
+//! What can be behind the panels: a picture of the user's own. The panels then let a part of it show through;
+//! without it they are those of tidy-ui.
 
 use std::path::PathBuf;
 
@@ -14,7 +14,7 @@ pub struct Backdrop {
 }
 
 impl Backdrop {
-    /// Makes the background `choice` ("plain", "smoke" or "picture"), if it is not there yet.
+    /// Makes the background `choice` ("plain" or "picture"), if it is not there yet.
     pub fn update(&mut self, ctx: &egui::Context, choice: &str, picture: impl Fn() -> Option<PathBuf>) -> Result<(), String> {
         let dark = ctx.theme() == egui::Theme::Dark;
         if self.made.as_ref().is_some_and(|(c, d)| c == choice && (*d == dark || self.texture.is_none())) {
@@ -23,15 +23,11 @@ impl Backdrop {
         self.made = Some((choice.to_string(), dark));
         let mut problem = None;
         let picture = (choice == "picture").then(picture).flatten();
-        let made = match (choice, picture) {
-            ("smoke", _) => Some(smoke(720, 432)),
-            (_, Some(path)) => load_picture(&path, 1280).map_err(|e| problem = Some(e)).ok(),
-            _ => None,
-        };
+        let made = picture.and_then(|path| load_picture(&path, 1280).map_err(|e| problem = Some(e)).ok());
         self.texture = made.map(|(w, h, mut pixels)| {
             // so that text stays easy to read
             for c in pixels.iter_mut() {
-                *c = if dark { [c[0] * 0.55, c[1] * 0.55, c[2] * 0.6] } else { c.map(|v| if choice == "smoke" { 1.0 - v * 1.1 } else { 0.55 + v * 0.45 }) };
+                *c = if dark { [c[0] * 0.55, c[1] * 0.55, c[2] * 0.6] } else { c.map(|v| 0.55 + v * 0.45) };
             }
             if dark {
                 vignette(w, h, &mut pixels);
@@ -58,74 +54,6 @@ impl Backdrop {
         let middle = Pos2::new(0.5, 0.5);
         ui.painter().image(texture.id(), window, Rect::from_min_max(middle - part, middle + part), Color32::WHITE);
     }
-}
-
-/// Faint grey smoke on navy-grey, with a few stars. Linear RGB, 0–1.
-fn smoke(w: usize, h: usize) -> (usize, usize, Vec<[f32; 3]>) {
-    let base = [0.006f32, 0.008, 0.013];
-    let teal = [0.075f32, 0.085, 0.11];
-    let green = [0.09f32, 0.095, 0.12];
-    let blue = [0.004f32, 0.006, 0.014];
-    let mut px = vec![[0.0f32; 3]; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            let (u, v) = (x as f32 / h as f32 * 2.2, y as f32 / h as f32 * 2.2);
-            let qx = fbm(u, v, 11);
-            let qy = fbm(u + 5.2, v + 1.3, 23);
-            let rx = fbm(u + 3.6 * qx + 1.7, v + 3.6 * qy + 9.2, 37);
-            let ry = fbm(u + 3.6 * qx + 8.3, v + 3.6 * qy + 2.8, 41);
-            let d = fbm(u + 3.0 * rx, v + 3.0 * ry, 53);
-            let smoke = ((d - 0.40) / 0.45).clamp(0.0, 1.0).powf(2.2);
-            let mix = fbm(u * 0.6 + 7.0, v * 0.6, 67).clamp(0.0, 1.0);
-            let deep = (qx * 0.9).clamp(0.0, 1.0);
-            let mut c = [0.0; 3];
-            for k in 0..3 {
-                let tint = teal[k] + (green[k] - teal[k]) * ((mix - 0.3) * 2.2).clamp(0.0, 1.0);
-                c[k] = base[k] + blue[k] * deep + tint * smoke * 0.6;
-            }
-            // stars
-            let s = hash(x as i32, y as i32, 99);
-            if s > 0.9994 {
-                let b = (s - 0.9994) / 0.0006 * 0.5 + 0.12;
-                for k in c.iter_mut() {
-                    *k += b;
-                }
-            }
-            px[y * w + x] = c;
-        }
-    }
-    (w, h, px)
-}
-
-fn hash(x: i32, y: i32, seed: u32) -> f32 {
-    let mut h = (x as u32).wrapping_mul(374_761_393) ^ (y as u32).wrapping_mul(668_265_263) ^ seed.wrapping_mul(2_246_822_519);
-    h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
-    ((h ^ (h >> 16)) & 0xffff) as f32 / 65535.0
-}
-
-fn noise(x: f32, y: f32, seed: u32) -> f32 {
-    let (xi, yi) = (x.floor() as i32, y.floor() as i32);
-    let (xf, yf) = (x - x.floor(), y - y.floor());
-    let s = |t: f32| t * t * (3.0 - 2.0 * t);
-    let (u, v) = (s(xf), s(yf));
-    let a = hash(xi, yi, seed);
-    let b = hash(xi + 1, yi, seed);
-    let c = hash(xi, yi + 1, seed);
-    let d = hash(xi + 1, yi + 1, seed);
-    a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
-}
-
-fn fbm(mut x: f32, mut y: f32, seed: u32) -> f32 {
-    let (mut sum, mut amp) = (0.0, 0.5);
-    for o in 0..5 {
-        sum += amp * noise(x, y, seed + o);
-        // rotate a little each octave so the grid doesn't show
-        let (nx, ny) = (x * 1.6 - y * 1.2, x * 1.2 + y * 1.6);
-        x = nx + 3.1;
-        y = ny + 1.7;
-        amp *= 0.5;
-    }
-    sum
 }
 
 fn vignette(w: usize, h: usize, px: &mut [[f32; 3]]) {
@@ -224,12 +152,5 @@ mod tests {
         for c in blur(20, 10, &px, 3) {
             assert!((c[0] - 0.5).abs() < 1e-4 && (c[1] - 0.25).abs() < 1e-4 && (c[2] - 1.0).abs() < 1e-4);
         }
-    }
-
-    #[test]
-    fn smoke_is_dark_enough_for_text() {
-        let (w, h, px) = smoke(160, 96);
-        let mean: f32 = px.iter().map(|c| (c[0] + c[1] + c[2]) / 3.0).sum::<f32>() / (w * h) as f32;
-        assert!(mean < 0.12, "mean {mean}");
     }
 }

@@ -175,10 +175,10 @@ impl App {
                 }
             });
             tidy_ui::rule(ui);
-            let hint = "Smoke, or a picture of your own, shows through the panels";
+            let hint = "A picture of your own can show through the panels";
             tidy_ui::row(ui, "Background", hint, |ui| {
                 let mut now = self.settings.value.background.clone();
-                let ways = [("plain".to_string(), "Plain"), ("smoke".to_string(), "Smoke"), ("picture".to_string(), "Picture")];
+                let ways = [("plain".to_string(), "Plain"), ("picture".to_string(), "Picture")];
                 let changed = tidy_ui::segments(ui, &mut now, &ways);
                 let another = self.settings.value.background == "picture" && !changed && tidy_ui::button(ui, "Another\u{2026}", Button::Normal).clicked();
                 if changed || another {

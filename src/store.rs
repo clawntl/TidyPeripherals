@@ -73,7 +73,7 @@ pub fn import_definition(text: &str, vendor_id: u16, product_id: u16) -> Result<
 /// App-wide choices of versions up to 0.6; they are in `settings.json` now.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Prefs {
-    /// "plain" (or empty), "smoke" or "picture".
+    /// "plain" (or empty), "picture", or "smoke", which is no longer there.
     #[serde(default)]
     pub background: String,
 }

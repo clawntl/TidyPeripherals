@@ -22,7 +22,7 @@ pub struct Settings {
     pub update_check: bool,
     /// Offer pre-releases as well.
     pub previews: bool,
-    /// Behind the panels: "plain", "smoke" or "picture".
+    /// Behind the panels: "plain" or "picture".
     pub background: String,
 }
 
@@ -40,12 +40,17 @@ pub fn open() -> Store<Settings> {
     if new {
         settings.value = before(store::prefs());
     }
+    settings.value.background = background(&settings.value.background);
     settings
 }
 
 fn before(prefs: store::Prefs) -> Settings {
-    let known = ["smoke", "picture"].contains(&prefs.background.as_str());
-    Settings { background: if known { prefs.background } else { "plain".into() }, ..Settings::default() }
+    Settings { background: background(&prefs.background), ..Settings::default() }
+}
+
+/// Earlier versions also had "smoke". Whoever had chosen it gets the plain one.
+fn background(chosen: &str) -> String {
+    if chosen == "picture" { "picture" } else { "plain" }.into()
 }
 
 #[cfg(test)]
@@ -53,9 +58,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_old_background_is_kept() {
+    fn an_old_picture_is_kept_and_smoke_becomes_plain() {
         let old = |background: &str| before(store::Prefs { background: background.into() }).background;
-        assert_eq!((old(""), old("plain"), old("smoke"), old("picture")), ("plain".into(), "plain".into(), "smoke".into(), "picture".into()));
+        assert_eq!((old(""), old("plain"), old("smoke"), old("picture")), ("plain".into(), "plain".into(), "plain".into(), "picture".into()));
     }
 
     #[test]
