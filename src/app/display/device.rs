@@ -36,7 +36,12 @@ impl MonitorState {
     fn report_card(&mut self, ui: &mut Ui) {
         let busy = self.loading || self.reporting || matches!(self.watch, Watch::Reading | Watch::Comparing);
         let mut job = None;
+        let asked = self.snap.as_ref().is_some_and(|s| s.model.wants_report());
         tidy_ui::card(ui, Some("Is a setting missing?"), |ui| {
+            if asked {
+                look::text(ui, "Only the standard settings of this monitor are known yet. A report from you would help to add the others.", Tone::Plain);
+                ui.add_space(6.0);
+            }
             tidy_ui::row(ui, "Copy report", "What the monitor can do and how it is set, without its serial number", |ui| {
                 if tidy_ui::button_enabled(ui, !busy, if self.reporting { "Reading" } else { "Copy" }, Button::Normal).clicked() {
                     self.reporting = true;

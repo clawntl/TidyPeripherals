@@ -99,6 +99,9 @@ What differed from the plan, what was decided on the way, and what is still open
 - The values of the PG34WCDM, PG32UCDM, XG27ACDNG and XG27ACDMS, and some of the PG32UCWM, are made up. The XG27AQDMES was
   added because all of its values are known.
 
+- **Business and home** monitors keep to the standard settings. No capabilities string of one could be found in any
+  source, and the plan says not to go further then. What ASUS's app does with them is in `asus-monitors.md`. Their
+  Device page asks for a report. The same goes for the esports models.
 - **ProArt:** only two strings are known, and no value of any monitor. The simulated ones have made-up values, and the
   names PA279CV and PA32UC stand for "with a V" and "without": the strings themselves only say "ProArtDisplay".
 - ProArt locks are only said where the app and the preset make them certain (HDR, sRGB, power saving). For the

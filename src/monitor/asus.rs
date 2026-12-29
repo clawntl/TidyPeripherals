@@ -243,6 +243,15 @@ fn lock(by: &'static str, show: &'static str) -> Option<Lock> {
 }
 
 impl super::Model {
+    /// Whether this is a monitor of ASUS's of which only the standard settings are used, because no string of
+    /// one of its kind is known yet. A report of its owner would change that.
+    pub fn wants_report(&self) -> bool {
+        match self.asus {
+            Some(kind) => matches!(kind.line, Line::Esports | Line::Office | Line::ZenScreen),
+            None => self.maker == crate::ddc::edid::maker_name(MAKER),
+        }
+    }
+
     /// Whether it is known how to tell that ELMB Sync is on. On others something else could lock the blue light filter.
     pub fn knows_sync(&self) -> bool {
         self.name == "XG27ACSR"
@@ -416,5 +425,25 @@ mod tests {
         fake.put(TABLE, 0x10, 0x10);
         let b = Bench::load(fake);
         assert!(b.seen().model.feature("mode").is_none() && b.seen().model.feature("brightness").is_some());
+    }
+
+    /// Codes that would do something else on another line, or that nobody has seen listed on these.
+    fn only_standard(name: &str) {
+        let raw = "(prot(monitor)type(LCD)vcp(04 08 10 12 14(05 06 08 0B) 16 18 1A 60(0F 11) 62 8A 8D(01 02) D6(01 05) DC(01 02 03 04) E0 E1(00 01) E3 E6 E9 EB(00 01) EC(01 FF) ED(00 01 02) EE(00 01) EF F2 F8 F9 FC(001F) FD(1FFF) FF))";
+        let values = "10 0032/0064 12 0032/0064 14 0005/000B 60 000F/0011 DC 0004/0009 EF 00B1/0205 FD 1FFF/1FFF E6 0000/0004";
+        let mut b = Bench::load(Fake::new(name, MAKER, 0x2701, raw, values));
+        let model = b.seen().model.clone();
+        assert!(model.asus.is_some() && model.wants_report(), "{name}");
+        for f in &model.features {
+            assert!(standard::FEATURES.iter().any(|s| s == *f), "{name} has {}", f.id);
+        }
+        assert_eq!((b.set("brightness", 60), b.writes()), (Ok(()), vec![(BRIGHTNESS, 60)]));
+    }
+
+    #[test]
+    fn business_and_home_monitors_keep_to_the_standard() {
+        ["VA27EHE", "ASUS VY279", "VP32UQ", "BE279CLB", "VZ24EHE"].into_iter().for_each(only_standard);
+        only_standard("XG259QNGR");
+        assert!(!Bench::load(Fake::xg27acsr()).seen().model.wants_report());
     }
 }

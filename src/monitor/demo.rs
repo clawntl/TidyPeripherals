@@ -92,6 +92,13 @@ impl Fake {
         Fake::new("Plain 27", 0x10AC, 0x4321, samples::PLAIN, samples::PLAIN_VALUES)
     }
 
+    /// One of ASUS's whose own settings are not known. It is made up.
+    pub fn office() -> Fake {
+        let mut fake = Fake::new("VA27EHE", asus::MAKER, 0x2701, samples::PLAIN, samples::PLAIN_VALUES);
+        fake.values.insert(asus::TABLE, Vcp { current: 0xB1, max: 0x0205 });
+        fake
+    }
+
     pub fn xg27acsr() -> Fake {
         Fake::new("XG27ACSR", asus::MAKER, 0xAA43, samples::XG27ACSR, samples::XG27ACSR_VALUES)
     }

@@ -525,7 +525,10 @@ impl MonitorState {
 /// The simulated monitors for `--demo`. Some pages show one in another state, and `--monitor` another one.
 pub fn demo_drivers(page: &str, name: &str) -> Vec<Arc<dyn Driver>> {
     let other = monitor::samples::SAMPLES.iter().find(|s| !name.is_empty() && s.name.to_ascii_lowercase().contains(name));
-    let mut first = other.map_or_else(demo::Fake::xg27acsr, demo::Fake::sample);
+    let mut first = match name {
+        "va27" => demo::Fake::office(),
+        _ => other.map_or_else(demo::Fake::xg27acsr, demo::Fake::sample),
+    };
     match page {
         "monitor-silent" => first.silent = true,
         "monitor-elmb" => {
