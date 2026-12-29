@@ -99,6 +99,13 @@ What differed from the plan, what was decided on the way, and what is still open
 - The values of the PG34WCDM, PG32UCDM, XG27ACDNG and XG27ACDMS, and some of the PG32UCWM, are made up. The XG27AQDMES was
   added because all of its values are known.
 
+- **ProArt:** only two strings are known, and no value of any monitor. The simulated ones have made-up values, and the
+  names PA279CV and PA32UC stand for "with a V" and "without": the strings themselves only say "ProArtDisplay".
+- ProArt locks are only said where the app and the preset make them certain (HDR, sRGB, power saving). For the
+  others the monitor has to say so itself.
+- The hue of single colours (`9B` to `A0`) is offered where it is listed, as the plain number, also where the menu
+  counts from -30 to +30.
+
 ## Open points
 
 - **PG27UCWM with a smaller picture:** in its 24.5" and square modes it says "Dolby Vision" while HDR is off. OpenPeriph

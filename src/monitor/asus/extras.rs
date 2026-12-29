@@ -86,7 +86,7 @@ pub fn first(f: &Feature, now: u16, value: u16) -> Option<(u16, u64)> {
     match f.id {
         // display-toolkit saw that it is only left that way
         "aura" if now == AURA_SYNC && value > 0 => Some((0, 300)),
-        _ => None,
+        _ => super::proart::first(f, value),
     }
 }
 

@@ -10,7 +10,8 @@ pub fn page(ui: &mut Ui, m: &mut MonitorState) {
     let modes = m.on(Tab::Picture).find(|c| c.title == "Picture mode");
     look::scroll(ui, "picture", |ui| {
         if let Some(c) = modes {
-            tidy_ui::card(ui, Some(c.title), |ui| m.modes(ui, c.ids));
+            let title = if m.feature("mode").is_some_and(|f| f.name == "Preset") { "Preset" } else { c.title };
+            tidy_ui::card(ui, Some(title), |ui| m.modes(ui, c.ids));
         }
         m.cards(ui, Tab::Picture);
         m.menu_only(ui, Tab::Picture);
@@ -22,6 +23,7 @@ impl MonitorState {
     fn modes(&mut self, ui: &mut Ui, ids: &[&'static str]) {
         let options = self.snap.as_ref().zip(self.feature("mode")).map(|(s, f)| (s.options(f), s.lock(f)));
         let now = self.value("mode");
+        let presets = self.feature("mode").is_some_and(|f| f.name == "Preset");
         if let Some((options, None)) = options.filter(|(o, _)| !o.is_empty()) {
             ui.add_space(8.0);
             let gap = 8.0;
@@ -34,7 +36,10 @@ impl MonitorState {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = gap;
                     for (value, name) in line {
-                        let draw = |ui: &Ui, area: Rect| art::mode_scene(&ui.painter().with_clip_rect(area), area, name);
+                        let draw = |ui: &Ui, area: Rect| match presets {
+                            true => art::preset(ui.painter(), area, name, &tidy_ui::Theme::of(ui.ctx())),
+                            false => art::mode_scene(&ui.painter().with_clip_rect(area), area, name),
+                        };
                         if controls::picture_card(ui, name, "", now == Some(*value), vec2(wide, 78.0), draw).clicked() && now != Some(*value) {
                             self.set("mode", *value);
                         }

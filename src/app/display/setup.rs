@@ -56,25 +56,26 @@ impl MonitorState {
                 new = Some((input, options[i].0));
             }
         }
-        for ((f, options), at) in keys.iter().zip(back.keys) {
+        for (f, options) in &keys {
+            let at = back.keys[usize::from(f.id == "key-2")];
             let left = area.right() - BESIDE + 26.0;
             let y = if at.y < area.center().y { area.top() + 40.0 } else { area.bottom() - 30.0 };
             ui.painter().line(vec![at, pos2(area.right() - BESIDE + 6.0, at.y), pos2(left - 4.0, y)], Stroke::new(1.0, t.dim));
             let place = Rect::from_min_max(pos2(left, y - 34.0), pos2(area.right(), y + 16.0));
-            ui.scope_builder(UiBuilder::new().id_salt(f.id).max_rect(place), |ui| {
-                look::small(ui, f.name, Tone::Dim);
-                let was = self.value(f.id).unwrap_or(0);
-                let mut value = was;
-                let called = f.called(was);
-                let mut all: Vec<Choice<u16>> = options.iter().map(|(v, n)| Choice::new(*v, n)).collect();
-                if !options.iter().any(|(v, _)| *v == was) {
-                    all.insert(0, Choice::new(was, &called));
-                }
-                look::long_choice(ui, f.name, &mut value, &all, 200.0);
-                if value != was {
-                    new = Some((*f, value));
-                }
-            });
+            // placed by hand: what follows goes under the whole drawing
+            let ui = &mut ui.new_child(UiBuilder::new().id_salt(f.id).max_rect(place));
+            look::small(ui, f.name, Tone::Dim);
+            let was = self.value(f.id).unwrap_or(0);
+            let mut value = was;
+            let called = f.called(was);
+            let mut all: Vec<Choice<u16>> = options.iter().map(|(v, n)| Choice::new(*v, n)).collect();
+            if !options.iter().any(|(v, _)| *v == was) {
+                all.insert(0, Choice::new(was, &called));
+            }
+            look::long_choice(ui, f.name, &mut value, &all, 200.0);
+            if value != was {
+                new = Some((*f, value));
+            }
         }
         ui.add_space(12.0);
         look::small(ui, "Which connections there are, not exactly where. Click the one to show.", Tone::Dim);

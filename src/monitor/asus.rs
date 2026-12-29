@@ -8,6 +8,7 @@
 
 pub mod extras;
 pub mod gaming;
+pub mod proart;
 
 use super::feature::{Feature, Lock, Names};
 use super::standard::{self, BLUE, BRIGHTNESS, CONTRAST, GREEN, INPUT, RED, TEMPERATURE};
@@ -173,6 +174,8 @@ static COMMON: &[Feature] = &[
 
 /// Saturation of single colours, in the order of a colour wheel.
 pub const SIX: [&str; 6] = ["red-strength", "yellow-strength", "green-strength", "cyan-strength", "blue-strength", "magenta-strength"];
+/// Where the monitor shifts them to.
+pub const SIX_HUES: [&str; 6] = ["red-hue", "yellow-hue", "green-hue", "cyan-hue", "blue-hue", "magenta-hue"];
 static SIX_AXES: &[Feature] = &[
     Feature::range(SIX[0], "Red", 0x59).mask(0x00FF),
     Feature::range(SIX[1], "Yellow", 0x5A).mask(0x00FF),
@@ -180,31 +183,40 @@ static SIX_AXES: &[Feature] = &[
     Feature::range(SIX[3], "Cyan", 0x5C).mask(0x00FF),
     Feature::range(SIX[4], "Blue", 0x5D).mask(0x00FF),
     Feature::range(SIX[5], "Magenta", 0x5E).mask(0x00FF),
+    Feature::range(SIX_HUES[0], "Red, hue", 0x9B).mask(0x00FF),
+    Feature::range(SIX_HUES[1], "Yellow, hue", 0x9C).mask(0x00FF),
+    Feature::range(SIX_HUES[2], "Green, hue", 0x9D).mask(0x00FF),
+    Feature::range(SIX_HUES[3], "Cyan, hue", 0x9E).mask(0x00FF),
+    Feature::range(SIX_HUES[4], "Blue, hue", 0x9F).mask(0x00FF),
+    Feature::range(SIX_HUES[5], "Magenta, hue", 0xA0).mask(0x00FF),
 ];
 
 /// Every setting of any line.
 #[cfg(test)]
 pub fn all() -> impl Iterator<Item = &'static Feature> {
-    COMMON.iter().chain(SIX_AXES).chain(gaming::all()).chain(extras::OLED).chain(extras::MORE)
+    COMMON.iter().chain(SIX_AXES).chain(gaming::all()).chain(extras::OLED).chain(extras::MORE).chain(proart::all())
 }
 
 /// The settings this monitor has. Those of `standard.rs` that ASUS does not change are among them.
 pub fn features(kind: Kind, name: &str, caps: &Capabilities) -> Vec<&'static Feature> {
     let mut out: Vec<&'static Feature> = match kind.line {
         Line::Gaming => gaming::features(kind.table, &model(name), caps),
+        Line::ProArt => proart::features(caps),
         _ => Vec::new(),
     };
     let mut add = |more: &'static [Feature]| {
         let own: Vec<&str> = out.iter().map(|f| f.id).collect();
         out.extend(more.iter().filter(|f| !own.contains(&f.id)));
     };
-    // the first table has other settings on these codes
-    if kind.line == Line::Gaming && kind.table != Table::First {
+    // the first table has other settings on these codes, and of the other lines no monitor is known
+    if matches!(kind.line, Line::Gaming | Line::ProArt) && kind.table != Table::First {
         add(COMMON);
         add(SIX_AXES);
     }
     add(standard::FEATURES);
-    out.retain(|f| f.offered(caps));
+    // that one counts minutes
+    let minutes = model(name) == "PA32QCV";
+    out.retain(|f| f.offered(caps) && !(minutes && f.id == "hours"));
     out
 }
 
@@ -212,6 +224,7 @@ pub fn locks(kind: Kind) -> fn(&Snapshot, &Feature) -> Option<Lock> {
     match (kind.line, kind.table) {
         (Line::Gaming, Table::First) => gaming::first_locks,
         (Line::Gaming, _) => gaming::locks,
+        (Line::ProArt, _) => proart::locks,
         _ => |_, _| None,
     }
 }
@@ -239,6 +252,9 @@ impl super::Model {
 impl Snapshot {
     /// Whether the monitor is showing HDR.
     pub fn hdr_on(&self) -> bool {
+        if self.model.asus.is_some_and(|k| k.line == Line::ProArt) {
+            return self.vcp(proart::PRESET).is_some_and(|v| proart::is_hdr(v.current >> 8));
+        }
         self.value("hdr").is_some_and(|v| v != 0)
     }
 

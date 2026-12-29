@@ -257,6 +257,11 @@ On the PG27UCWM `E2` read 0205 with HDR off, in its 24.5" and square modes.
 | `E7` | | QuickFit | listed values are not explained | AD | Unknown |
 | `7A`–`81`, `79` | | Self-calibration | never offered | Ref | |
 
+The two capabilities strings that ASUS's app carries for ProArt list only the upper halves in `E3`. Not offered, because
+the string and the tables do not agree: `F3` (listed as 01 02 03, which are no inputs), and `E5` where it is listed as
+0503. `F8` (presets of two pictures), `15` and the ambient bits in `FC` are left out too: no string has them in a way
+that says how.
+
 `C0` counts minutes on the PA32QCV and hours on others (AD).
 
 Shortcuts: 0 none, 1 User 1, 2 User 2, 3 brightness, 4 energy saving, 5 Motion Sync, 6 contrast, 7 input, 8 HDR, 9 blue

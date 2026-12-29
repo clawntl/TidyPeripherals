@@ -236,37 +236,11 @@ impl Fake {
 
     /// What one setting does to the others, as watched on the owner's monitor.
     fn settle(&mut self) {
+        self.settle_windows();
         let listed: Vec<u16> = self.caps.values(0xEE).iter().map(|l| l.value).collect();
         // only where EE is ELMB
         if self.table != Some(Table::Newer) || !self.caps.has(0xEE) || listed.contains(&0x1E) {
             return;
-        }
-        // with two inputs, or none
-        if self.caps.has(0xF5) {
-            let both = self.get(0xF4).current > 0;
-            let was = self.get(0xF5).current;
-            let main = self.get(0x60).current;
-            let first = was == 0;
-            self.values.insert(
-                0xF5,
-                if both {
-                    Vcp {
-                        current: if first {
-                            if main == 0x0F {
-                                0x110F
-                            } else {
-                                0x0F00 | main
-                            }
-                        } else {
-                            was
-                        },
-                        max: 0x1A1A,
-                    }
-                } else {
-                    Vcp::default()
-                },
-            );
-            self.values.insert(0xF7, if both { Vcp { current: self.get(0xF7).current.max(1), max: 0x0403 } } else { Vcp::default() });
         }
         let top = listed.iter().copied().max().unwrap_or(5);
         let vrr = self.get(0xFD).current & 1 != 0;
@@ -292,6 +266,46 @@ impl Fake {
             if self.get(0xE0).current == 0xFE {
                 self.back(0xE0);
             }
+        }
+    }
+
+    /// The inputs can only be chosen while there are two.
+    fn settle_windows(&mut self) {
+        if self.table != Some(Table::Newer) {
+            return;
+        }
+        if self.caps.has(0xF5) {
+            let both = self.get(0xF4).current > 0;
+            let was = self.get(0xF5).current;
+            let main = self.get(0x60).current;
+            let first = was == 0;
+            self.values.insert(
+                0xF5,
+                if both {
+                    Vcp {
+                        current: if first {
+                            if main == 0x0F {
+                                0x110F
+                            } else {
+                                0x0F00 | main
+                            }
+                        } else {
+                            was
+                        },
+                        max: 0x1A1A,
+                    }
+                } else {
+                    Vcp::default()
+                },
+            );
+            if self.caps.values(0xF4).iter().any(|l| l.value == 9) {
+                let four = matches!(self.get(0xF4).current, 8..=10);
+                self.values.insert(
+                    0xF6,
+                    if four { Vcp { current: if self.get(0xF6).current == 0 { 0x1511 } else { self.get(0xF6).current }, max: 0x1F1F } } else { Vcp::default() },
+                );
+            }
+            self.values.insert(0xF7, if both { Vcp { current: self.get(0xF7).current.max(1), max: 0x0403 } } else { Vcp::default() });
         }
     }
 

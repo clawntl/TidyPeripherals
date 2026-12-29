@@ -41,11 +41,13 @@ const fn card(tab: Tab, right: bool, title: &'static str, ids: &'static [&'stati
 
 /// Where each setting is, by what someone wants to change. None is in two places.
 pub const CARDS: &[Card] = &[
-    card(Tab::Picture, false, "Picture mode", &["mode", "reset-mode"]),
-    card(Tab::Picture, false, "Light", &["brightness", "contrast", "shadows", "ascr"]),
+    card(Tab::Picture, false, "Picture mode", &["mode", "preset-lock", "reset-mode"]),
+    card(Tab::Picture, false, "Light", &["brightness", "contrast", "black-light", "dimming", "uniformity", "shadows", "ascr"]),
     card(Tab::Picture, true, "Detail", &["sharpness", "smart-pixel"]),
     card(Tab::Picture, true, "Comfort", &["blue-light"]),
     card(Tab::Picture, true, "HDR", &["hdr"]),
+    card(Tab::Picture, true, "More about HDR", &["hdr-preview", "dolby"]),
+    card(Tab::Picture, true, "Sensors", &["room-light", "room-white", "panel-light", "panel-white"]),
     card(Tab::Picture, true, "Assistants", &["ai-mode", "ai-map"]),
     card(Tab::Colour, false, "Range", &["space"]),
     card(Tab::Colour, false, "White", &["temperature", "red", "green", "blue"]),
@@ -54,8 +56,25 @@ pub const CARDS: &[Card] = &[
         Tab::Colour,
         true,
         "Strength",
-        &["saturation", "hue", "red-strength", "yellow-strength", "green-strength", "cyan-strength", "blue-strength", "magenta-strength"],
+        &[
+            "saturation",
+            "hue",
+            "red-strength",
+            "yellow-strength",
+            "green-strength",
+            "cyan-strength",
+            "blue-strength",
+            "magenta-strength",
+            "red-hue",
+            "yellow-hue",
+            "green-hue",
+            "cyan-hue",
+            "blue-hue",
+            "magenta-hue",
+        ],
     ),
+    card(Tab::Colour, true, "Dark tones", &["black-signal", "red-offset", "green-offset", "blue-offset"]),
+    card(Tab::Colour, true, "Signal", &["input-range"]),
     card(Tab::Colour, true, "Reset", &["reset-colours"]),
     card(Tab::Motion, false, "Frames", &["vrr", "elmb"]),
     card(Tab::Motion, false, "Pixel speed", &["overdrive"]),
@@ -63,13 +82,18 @@ pub const CARDS: &[Card] = &[
     card(Tab::Overlays, false, "Counters", &["fps", "timer", "move", "counter-x", "counter-y"]),
     card(Tab::Overlays, false, "Aim", &["sniper", "alignment"]),
     card(Tab::Motion, false, "More frames", &["boost", "rapid"]),
-    card(Tab::Care, false, "Less light where nothing moves", &["care-level", "dim-still", "dim-logo", "dim-taskbar", "dim-edges", "dim-outer", "dim-all", "clear-pixel"]),
+    card(
+        Tab::Care,
+        false,
+        "Less light where nothing moves",
+        &["care-level", "dim-still", "dim-logo", "dim-taskbar", "dim-edges", "dim-outer", "dim-all", "clear-pixel", "screen-guard"],
+    ),
     card(Tab::Care, false, "Light", &["uniform", "anti-flicker"]),
     card(Tab::Care, true, "Pixel cleaning", &["clean", "clean-reminder"]),
     card(Tab::Care, true, "Movement", &["care-move"]),
     card(Tab::Care, true, "Presence", &["near", "near-minutes", "near-sense"]),
     card(Tab::Windows, false, "Layout", &["windows"]),
-    card(Tab::Windows, false, "Inputs", &["window-main", "window-second", "window-size"]),
+    card(Tab::Windows, false, "Inputs", &["window-main", "window-second", "window-third", "window-fourth", "window-size"]),
     card(Tab::Setup, false, "Input", &["input", "auto-input"]),
     card(Tab::Setup, false, "Sound", &["volume", "mute"]),
     card(Tab::Setup, false, "Power", &["saving", "power-light", "power"]),
@@ -345,7 +369,8 @@ impl MonitorState {
 
     fn card(&mut self, ui: &mut Ui, c: &'static Card) {
         self.colour_picture(ui, c.title);
-        let drawn = |id: &str| (self.has_back() && matches!(id, "input" | "key-1" | "key-2")) || monitor::asus::SIX.contains(&id);
+        let drawn =
+            |id: &str| (self.has_back() && matches!(id, "input" | "key-1" | "key-2")) || monitor::asus::SIX.contains(&id) || monitor::asus::SIX_HUES.contains(&id);
         let ids: Vec<&'static str> = c.ids.iter().copied().filter(|id| !drawn(id)).collect();
         self.settings(ui, &ids);
         if c.title == "Strength" {

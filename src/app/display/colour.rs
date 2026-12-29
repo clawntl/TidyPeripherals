@@ -6,7 +6,7 @@ use tidy_ui::Theme;
 use super::{MonitorState, Tab};
 use crate::art::monitor as art;
 use crate::look;
-use crate::monitor::asus::SIX;
+use crate::monitor::asus::{SIX, SIX_HUES};
 
 pub fn page(ui: &mut Ui, m: &mut MonitorState) {
     look::scroll(ui, "colour", |ui| {
@@ -70,6 +70,7 @@ impl MonitorState {
         let said = "Six colours around a point, each as long as it is strong".to_string();
         self.drawing(ui, 150.0, said, |ui, r, t| art::colour_wheel(ui.painter(), r, values, t));
         self.settings(ui, &SIX);
+        self.settings(ui, &SIX_HUES);
     }
 }
 

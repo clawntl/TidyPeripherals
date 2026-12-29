@@ -260,6 +260,19 @@ const DAYLIGHT: (f32, f32) = (0.3127, 0.3290);
 /// Which colours the monitor shows, on the map of all that can be seen. The one with this name is filled.
 /// How far "Wide" goes is not known, so it is only a dashed line.
 pub fn gamut(p: &Painter, area: Rect, chosen: &str, t: &Theme) {
+    map(p, area, chosen, t, true);
+}
+
+/// A preset as a small map of its colours, or as a picture where it is not about that.
+pub fn preset(p: &Painter, area: Rect, name: &str, t: &Theme) {
+    match name {
+        "Native" | "sRGB" | "Adobe RGB" | "Rec.709" | "Rec.2020" | "DCI-P3" | "Display P3" => map(p, area, name, t, false),
+        "M Model P3" => map(p, area, "Display P3", t, false),
+        _ => mode_scene(&p.with_clip_rect(area.intersect(p.clip_rect())), area, name),
+    }
+}
+
+fn map(p: &Painter, area: Rect, chosen: &str, t: &Theme, large: bool) {
     let side = area.height().min(area.width() / 0.9);
     let map = Rect::from_center_size(area.center(), vec2(side * 0.9, side));
     let at = |(x, y): (f32, f32)| pos2(map.left() + (x + 0.02) / 0.8 * map.width(), map.bottom() - (y + 0.02) / 0.89 * map.height());
@@ -286,13 +299,16 @@ pub fn gamut(p: &Painter, area: Rect, chosen: &str, t: &Theme) {
         p.add(Shape::closed_line(corners.iter().map(|c| at(*c)).collect(), Stroke::new(2.0, t.accent)));
     }
     for (name, corners) in spaces {
-        if name != chosen && extra != Some(corners) {
+        if large && name != chosen && extra != Some(corners) {
             p.add(Shape::closed_line(corners.iter().map(|c| at(*c)).collect(), Stroke::new(1.0, t.dim.gamma_multiply(0.7))));
         }
     }
     if chosen == "Wide" || chosen == "Native" {
         let wide = [(0.690, 0.308), (0.245, 0.715), (0.148, 0.050), (0.690, 0.308)].map(at);
         p.extend(Shape::dashed_line(&wide, Stroke::new(2.0, t.accent), 6.0, 4.0));
+    }
+    if !large {
+        return;
     }
     words(p, at((0.33, 0.62)) + vec2(4.0, -2.0), Align2::LEFT_BOTTOM, if chosen == "Off" { "" } else { chosen }, t.accent);
 }
@@ -637,6 +653,21 @@ pub fn layout(p: &Painter, area: Rect, layout: u16, t: &Theme) {
         5 => split(0.5),
         6 => split(0.68),
         7 => split(0.32),
+        8 => {
+            fill(case, second);
+            fill(Rect::from_min_max(case.min, case.center() - vec2(1.0, 1.0)), t.primary);
+            p.vline(case.center().x, case.y_range(), Stroke::new(2.0, Color32::from_rgb(30, 32, 37)));
+            p.hline(case.x_range(), case.center().y, Stroke::new(2.0, Color32::from_rgb(30, 32, 37)));
+        }
+        9 | 10 => {
+            split(if layout == 9 { 0.62 } else { 0.38 });
+            // the small ones are above each other, and the large one is the main one
+            let x = egui::lerp(case.x_range(), if layout == 9 { 0.62 } else { 0.38 });
+            let (large, rest) = if layout == 9 { (case.with_max_x(x - 1.0), case.with_min_x(x + 1.0)) } else { (case.with_min_x(x + 1.0), case.with_max_x(x - 1.0)) };
+            fill(large, t.primary);
+            fill(rest, second);
+            p.hline(rest.x_range(), rest.center().y, Stroke::new(2.0, Color32::from_rgb(30, 32, 37)));
+        }
         _ => fill(case, t.primary),
     }
 }

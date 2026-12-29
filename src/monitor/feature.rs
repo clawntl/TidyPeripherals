@@ -83,6 +83,10 @@ pub struct Feature {
     pub times: (u16, u16),
     /// Where the monitor lists nothing for it: the code whose values it takes. 0 for none.
     pub like: u8,
+    /// Written along with it. Not for a shared code.
+    pub fill: u16,
+    /// The monitor lists only the upper half of its values.
+    pub upper: bool,
 }
 
 impl Feature {
@@ -103,6 +107,8 @@ impl Feature {
             status: Status::Sure,
             times: (1, 0),
             like: 0,
+            fill: 0,
+            upper: false,
         }
     }
 
@@ -209,6 +215,16 @@ impl Feature {
         self
     }
 
+    pub const fn fill(mut self, bits: u16) -> Feature {
+        self.fill = bits;
+        self
+    }
+
+    pub const fn upper(mut self) -> Feature {
+        self.upper = true;
+        self
+    }
+
     pub const fn like(mut self, code: u8) -> Feature {
         self.like = code;
         self
@@ -240,7 +256,7 @@ impl Feature {
         if self.shared {
             (now & !self.mask) | own
         } else {
-            own
+            own | self.fill
         }
     }
 
@@ -284,7 +300,7 @@ impl Feature {
                 Shape::Switch { off, on } => (value == off || value == on) && self.switch_allowed(list, value),
                 Shape::Choice { names, other } => {
                     // `E2(01 02 03)` leaves out the upper half. Then its maximum has to have one
-                    if self.mask == 0xFFFF && value > 0xFF && !list.iter().any(|l| l.long) && now.is_none_or(|n| n.max <= 0xFF) {
+                    if self.mask == 0xFFFF && !self.upper && value > 0xFF && !list.iter().any(|l| l.long) && now.is_none_or(|n| n.max <= 0xFF) {
                         return false;
                     }
                     let known = !other.is_empty() || names.iter().any(|(v, _)| *v == value);
@@ -312,6 +328,7 @@ impl Feature {
     /// with four digits, `0100`, the lower one with two.
     fn lists(&self, list: &[Listed], value: u16) -> bool {
         match self.mask {
+            _ if self.upper => list.iter().any(|l| !l.long && l.value == value >> 8),
             0xFFFF => {
                 // some list only the lower half, and mean the first group
                 let group = if list.iter().any(|l| l.long) { list.iter().any(|l| l.long && l.value == value & 0xFF00) } else { value >> 8 == 1 };
