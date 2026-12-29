@@ -95,9 +95,8 @@ pub struct Shown {
 pub enum Ask {
     /// The menu was opened.
     Opened,
-    /// Show the window, with this device.
-    Window(Option<usize>),
-    Settings,
+    /// Show the window, with the settings of this device.
+    Settings(Option<usize>),
     Quit,
     Set(usize, Id, i64),
 }
@@ -155,11 +154,8 @@ impl Content {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                let buttons = [
-                    ("Quit OpenPeriph", Glyph::Power, Ask::Quit),
-                    ("Settings", Glyph::Gear, Ask::Settings),
-                    ("Open OpenPeriph", Glyph::Window, Ask::Window(device.as_ref().map(|d| d.index))),
-                ];
+                let settings = device.as_ref().map_or("Open OpenPeriph".into(), |d| format!("Settings of {}", d.name));
+                let buttons = [("Quit OpenPeriph", Glyph::Power, Ask::Quit), (&settings, Glyph::Gear, Ask::Settings(device.as_ref().map(|d| d.index)))];
                 for (name, glyph, what) in buttons {
                     if tidy_ui::tool(ui, glyph, name).clicked() {
                         ask(what);
@@ -393,14 +389,11 @@ impl App {
                     m.quick_refresh();
                 }
             }
-            Ask::Window(device) => {
-                if let Some(i) = device.filter(|i| *i < self.devices.len()) {
-                    self.open_device(i);
+            Ask::Settings(device) => {
+                match device.filter(|i| *i < self.devices.len()) {
+                    Some(i) => self.open_device(i),
+                    None => self.view = View::Home,
                 }
-                self.show_window(ctx);
-            }
-            Ask::Settings => {
-                self.view = View::Settings;
                 self.show_window(ctx);
             }
             Ask::Quit => {
