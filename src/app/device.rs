@@ -37,6 +37,9 @@ impl Danger {
             ),
             Danger::Monitor("power") => ("Turn the monitor off?", "Its own power button turns it on again.", "Turn it off"),
             Danger::Monitor("reset-colours") => ("Reset the colours?", "They go back to how the monitor came.", "Reset the colours"),
+            Danger::Monitor("reset-mode") => {
+                ("Reset this picture mode?", "Its own settings go back to how the monitor came. The other modes stay as they are.", "Reset it")
+            }
             Danger::Monitor(_) => ("Reset the monitor?", "Every setting goes back to how the monitor came, also those that are only in its own menu.", "Reset it"),
             Danger::Input(_) => ("Switch to another input?", "The picture of this PC goes away. The monitor's own buttons bring it back.", "Switch"),
         }

@@ -62,6 +62,18 @@ What differed from the plan, what was decided on the way, and what is still open
 - The firmware is the maximum of `FF`, written as in the menu: `MCM102`.
 - The monitor lists none of the values that mean "nothing" for its two shortcut buttons, so that is not offered.
 
+## Phase 6: pages and drawings
+
+- The four ways to show frames are cards. ELMB with something in the way says what it is and offers to turn that off;
+  ELMB Sync says where it is in the monitor's menu and opens the menu.
+- **Show** goes to the setting that is in the way and marks it until the next click.
+- The frame timeline does not move. It says the same standing still.
+- "In the monitor's menu" gives a path only for the three that the plan knows. For aspect control, the sniper's zoom,
+  the DisplayPort version, DSC and Power Sync it does not say where they are.
+- `--page monitor-elmb`, `monitor-sync` and `monitor-hdr` show the simulated monitor in that state.
+- Pictures (`--screenshot`) now always have the plain background, whatever the person has chosen for the app.
+- Three hints are shorter than planned, because they were cut off at 1040 x 680.
+
 ## Open points
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.
@@ -69,3 +81,5 @@ What differed from the plan, what was decided on the way, and what is still open
 - **Two monitors with the same picture on Windows** (mirrored): Windows does not say which handle belongs to
   which, so OpenPeriph refuses and says why.
 - **Linux without `/sys/class/drm` connectors** (NVIDIA's driver with `modeset=0`): monitors are not found.
+- **Menu paths** of aspect control, sniper zoom, DisplayPort version, DSC and Power Sync on the XG27ACSR: the owner can
+  read them off the monitor. They go into `MENU_ONLY` in `src/app/display.rs`.

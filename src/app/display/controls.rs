@@ -94,6 +94,50 @@ pub fn level(ui: &mut Ui, name: &str, value: u16, top: u16, step: u16, widest: f
     (new != value).then_some(new)
 }
 
+/// A choice with a picture above its name. Blue around the one there is now.
+pub fn picture_card(ui: &mut Ui, name: &str, short: &str, chosen: bool, room: egui::Vec2, draw: impl FnOnce(&Ui, Rect)) -> egui::Response {
+    let t = Theme::of(ui.ctx());
+    let (rect, response) = ui.allocate_exact_size(room, Sense::click());
+    let on = ui.is_enabled();
+    let fill = if response.hovered() && on { t.control.lerp_to_gamma(t.handle, 0.25) } else { t.control };
+    if !chosen && on {
+        ui.painter().add(t.plate_shadow().as_shape(rect, size::RADIUS));
+    }
+    ui.painter().rect_filled(rect, size::RADIUS, if chosen { t.groove } else { fill });
+    let lines = if short.is_empty() { 20.0 } else { 36.0 };
+    let bare = name.is_empty() || room.y < 60.0;
+    let picture = if bare { rect.shrink(6.0) } else { rect.shrink(8.0).with_max_y(rect.bottom() - lines - 4.0) };
+    draw(ui, picture);
+    if !bare {
+        let ink = if chosen { t.accent } else { t.text };
+        let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+        let y = rect.bottom() - lines + 7.0;
+        p.text(pos2(rect.center().x, y), egui::Align2::CENTER_CENTER, name, tidy_ui::theme::regular(size::BODY), ink);
+        if !short.is_empty() {
+            p.text(pos2(rect.center().x, y + 16.0), egui::Align2::CENTER_CENTER, short, tidy_ui::theme::regular(size::SMALL), t.dim);
+        }
+    }
+    let edge = if chosen { Stroke::new(2.0, t.accent) } else { Stroke::new(1.0, t.border) };
+    ui.painter().rect_stroke(rect, size::RADIUS, edge, egui::StrokeKind::Inside);
+    if response.has_focus() {
+        ui.painter().rect_stroke(rect.expand(2.0), size::RADIUS + 2, Stroke::new(2.0, t.accent), egui::StrokeKind::Outside);
+    }
+    if !on {
+        ui.painter().rect_filled(rect, size::RADIUS, t.card.gamma_multiply(0.5));
+    } else if response.hovered() {
+        ui.set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    response.widget_info(|| WidgetInfo::selected(egui::Role::RadioButton, on, chosen, name));
+    response
+}
+
+/// A small raised key with a sign on it, and its name for screen readers.
+pub fn small_key(ui: &mut Ui, sign: &str, name: &str) -> egui::Response {
+    let key = tidy_ui::button(ui, sign, tidy_ui::Button::Normal);
+    key.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, name));
+    key.on_hover_text(name)
+}
+
 /// Fills two columns, or one where there is less room. `add` is told whether it is the right one.
 pub fn two_columns(ui: &mut Ui, mut add: impl FnMut(&mut Ui, bool)) {
     const GAP: f32 = 14.0;

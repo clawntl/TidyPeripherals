@@ -46,6 +46,8 @@ enum Tab {
     Macros,
     Picture,
     Colour,
+    Motion,
+    Overlays,
     Setup,
     /// Called "Device".
     Settings,
@@ -161,6 +163,8 @@ pub struct App {
     discovering: bool,
     /// The page that was open, with the window in front, when a monitor was last read again.
     last_open: Option<(usize, Tab)>,
+    /// When the Motion page last read its codes.
+    last_look: f64,
     /// Checks only: a device shown as plugged in.
     force_connected: Option<usize>,
     /// Ask about new firmware for this device (once per run).
@@ -176,7 +180,11 @@ impl App {
     pub fn new(ctx: &egui::Context, args: &[String], live: bool, restart: Restart) -> Self {
         let flag = |name: &str| args.iter().any(|a| a == name);
         let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(|v| v.to_ascii_lowercase());
-        let settings = settings::open();
+        let mut settings = settings::open();
+        if !live {
+            // a picture for checks or the documents looks the same for everyone
+            settings.value.background = "plain".into();
+        }
         let look = match value("--look").as_deref() {
             Some("light") => Some(Look::Light),
             Some("dark") => Some(Look::Dark),
@@ -188,7 +196,7 @@ impl App {
         let demo = flag("--demo");
         if demo {
             devices.push(DeviceEntry::new(pages::demo_driver()));
-            devices.extend(display::demo_drivers(value("--page").as_deref() == Some("monitor-silent")).into_iter().map(DeviceEntry::new));
+            devices.extend(display::demo_drivers(value("--page").as_deref().unwrap_or_default()).into_iter().map(DeviceEntry::new));
         }
         let page = value("--page").unwrap_or_default();
         // With --demo, pages open on the simulated QMK keyboard.
@@ -203,8 +211,10 @@ impl App {
             "x78-lighting" | "x78-any" => (keyboard(), Tab::Lighting),
             "lighting" | "colour" => (first, Tab::Lighting),
             "macros" => (first, Tab::Macros),
-            "monitor" | "monitor-silent" => (monitor(), Tab::Picture),
+            "monitor" | "monitor-silent" | "monitor-hdr" => (monitor(), Tab::Picture),
             "monitor-colour" => (monitor(), Tab::Colour),
+            "monitor-motion" | "monitor-elmb" | "monitor-sync" => (monitor(), Tab::Motion),
+            "monitor-overlays" => (monitor(), Tab::Overlays),
             "monitor-setup" => (monitor(), Tab::Setup),
             "monitor-device" => (monitor(), Tab::Settings),
             "settings" | "update" | "flashing" | "fw-replug" => (first, Tab::Settings),
@@ -252,6 +262,7 @@ impl App {
             detecting: false,
             discovering: false,
             last_open: None,
+            last_look: 0.0,
             force_connected,
             fw_popup: None,
             confirm: None,

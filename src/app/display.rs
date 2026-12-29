@@ -5,10 +5,12 @@
 mod colour;
 mod controls;
 mod device;
+mod motion;
+mod overlays;
 mod picture;
 mod setup;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
@@ -38,20 +40,42 @@ const fn card(tab: Tab, right: bool, title: &'static str, ids: &'static [&'stati
 
 /// Where each setting is, by what someone wants to change. None is in two places.
 pub const CARDS: &[Card] = &[
-    card(Tab::Picture, false, "Light", &["brightness", "contrast"]),
-    card(Tab::Picture, true, "Detail", &["sharpness"]),
+    card(Tab::Picture, false, "Picture mode", &["mode", "reset-mode"]),
+    card(Tab::Picture, false, "Light", &["brightness", "contrast", "shadows", "ascr"]),
+    card(Tab::Picture, true, "Detail", &["sharpness", "smart-pixel"]),
+    card(Tab::Picture, true, "Comfort", &["blue-light"]),
+    card(Tab::Picture, true, "HDR", &["hdr"]),
+    card(Tab::Colour, false, "Range", &["space"]),
     card(Tab::Colour, false, "White", &["temperature", "red", "green", "blue"]),
-    card(Tab::Colour, true, "Strength", &["saturation"]),
+    card(Tab::Colour, true, "Tone", &["gamma"]),
+    card(Tab::Colour, true, "Strength", &["saturation", "red-strength", "yellow-strength", "green-strength", "cyan-strength", "blue-strength", "magenta-strength"]),
     card(Tab::Colour, true, "Reset", &["reset-colours"]),
-    card(Tab::Setup, false, "Input", &["input"]),
+    card(Tab::Motion, false, "Frames", &["vrr", "elmb"]),
+    card(Tab::Motion, false, "Pixel speed", &["overdrive"]),
+    card(Tab::Overlays, false, "Crosshair", &["crosshair"]),
+    card(Tab::Overlays, false, "Counters", &["fps", "timer", "move"]),
+    card(Tab::Overlays, false, "Aim", &["sniper", "alignment"]),
+    card(Tab::Setup, false, "Input", &["input", "auto-input"]),
     card(Tab::Setup, false, "Sound", &["volume", "mute"]),
-    card(Tab::Setup, true, "Power", &["power"]),
-    card(Tab::Setup, true, "Menu", &["language"]),
-    card(Tab::Settings, false, "Facts", &["hours"]),
+    card(Tab::Setup, false, "Power", &["saving", "power-light", "power"]),
+    card(Tab::Setup, true, "Buttons", &["key-1", "key-2", "power-lock", "key-lock"]),
+    card(Tab::Setup, true, "Menu", &["language", "menu-time", "menu-clear", "menu"]),
+    card(Tab::Settings, false, "Facts", &["hours", "table"]),
     card(Tab::Settings, false, "Reset", &["reset"]),
 ];
 
-const TABS: [(Tab, &str); 4] = [(Tab::Picture, "Picture"), (Tab::Colour, "Colour"), (Tab::Setup, "Setup"), (Tab::Settings, "Device")];
+/// What the PC cannot reach: the page it belongs to, its name and where it is, as far as that is known.
+const MENU_ONLY: &[(Tab, &str, &str)] = &[
+    (Tab::Motion, "ELMB Sync", "Gaming \u{2192} ELMB Setup \u{2192} ELMB Sync"),
+    (Tab::Motion, "Clarity position", "Gaming \u{2192} ELMB Setup"),
+    (Tab::Motion, "Overclocking", "Gaming \u{2192} Overclocking, for 220 Hz"),
+    (Tab::Picture, "Aspect control", "Full screen or pixel by pixel. The monitor does not offer it to the PC"),
+    (Tab::Overlays, "Sniper zoom", "How much it enlarges"),
+    (Tab::Setup, "DisplayPort version, DSC, Power Sync", "The monitor does not offer them to the PC"),
+];
+
+const TABS: [(Tab, &str); 6] =
+    [(Tab::Picture, "Picture"), (Tab::Colour, "Colour"), (Tab::Motion, "Motion"), (Tab::Overlays, "Overlays"), (Tab::Setup, "Setup"), (Tab::Settings, "Device")];
 
 /// How far looking for a change made in the monitor's own menu is.
 #[derive(Default)]
@@ -64,6 +88,9 @@ pub enum Watch {
     Comparing,
     Done(Result<Vec<Change>, String>),
 }
+
+/// How often the Motion page reads its few codes again, in seconds.
+const LOOK_EVERY: f64 = 3.0;
 
 /// What the window keeps for one monitor.
 #[derive(Default)]
@@ -78,6 +105,13 @@ pub struct MonitorState {
     errors: BTreeMap<&'static str, String>,
     /// The way to show frames that was asked for and is not confirmed yet.
     frames: Option<Frames>,
+    /// One that was clicked and needs something else first.
+    wanted: Option<Frames>,
+    /// The folds that are open.
+    open: BTreeSet<&'static str>,
+    /// The setting a **Show** button went to. It is marked until the next click.
+    shown: Option<&'static str>,
+    pointed: bool,
     reporting: bool,
     watch: Watch,
     /// What this PC is connected with: "DisplayPort", "HDMI-A-1".
@@ -125,6 +159,36 @@ impl MonitorState {
         self.errors.remove(id);
         self.pending.insert(id, value);
         self.send(Job::Set { id, value });
+    }
+
+    /// Sends one of the values of an action.
+    fn set_action(&mut self, id: &'static str, value: u16) {
+        self.errors.remove(id);
+        self.send(Job::Set { id, value });
+    }
+
+    fn open_menu(&mut self) {
+        self.set_action("menu", 1);
+    }
+
+    fn flip(&mut self, fold: &'static str) {
+        if !self.open.remove(fold) {
+            self.open.insert(fold);
+        }
+    }
+
+    /// What a setting is on, in words. Empty if it is not known.
+    fn words(&self, id: &str) -> String {
+        self.feature(id).zip(self.value(id)).map(|(f, v)| f.called(v)).unwrap_or_default()
+    }
+
+    /// Changes a setting, or asks first where that is needed.
+    fn choose(&mut self, f: &'static Feature, value: u16) {
+        if f.id == "input" && setup::leaves(&self.connector, f, self.value("input"), value) {
+            self.ask = Some(Danger::Input(value));
+        } else {
+            self.set(f.id, value);
+        }
     }
 
     /// Does what an action does. It was asked for already.
@@ -191,12 +255,64 @@ impl MonitorState {
 
     /// The cards of a page in two columns, or below each other where there is less room.
     fn cards(&mut self, ui: &mut Ui, tab: Tab) {
-        let cards: Vec<&'static Card> = self.on(tab).collect();
+        let own = |c: &Card| match c.title {
+            "Picture mode" => false,
+            // it is only there while the monitor shows HDR
+            "HDR" => self.snap.as_ref().is_some_and(|s| s.hdr_on()),
+            // on the drawing of the back
+            "Input" if self.has_back() => self.has("auto-input"),
+            "Buttons" if self.has_back() => self.has("power-lock") || self.has("key-lock"),
+            _ => true,
+        };
+        let cards: Vec<&'static Card> = self.on(tab).filter(|c| own(c)).collect();
         controls::two_columns(ui, |ui, right| {
             for c in cards.iter().filter(|c| c.right == right) {
-                tidy_ui::card(ui, Some(c.title), |ui| self.settings(ui, c.ids));
+                tidy_ui::card(ui, Some(c.title), |ui| self.card(ui, c));
             }
         });
+    }
+
+    fn card(&mut self, ui: &mut Ui, c: &'static Card) {
+        self.colour_picture(ui, c.title);
+        let drawn = |id: &str| (self.has_back() && matches!(id, "input" | "key-1" | "key-2")) || monitor::asus::SIX.contains(&id);
+        let ids: Vec<&'static str> = c.ids.iter().copied().filter(|id| !drawn(id)).collect();
+        self.settings(ui, &ids);
+        if c.title == "Strength" {
+            self.six_colours(ui);
+        }
+    }
+
+    /// What of this page only the monitor's own menu can change.
+    fn menu_only_of(&self, tab: Tab) -> Vec<(&'static str, &'static str)> {
+        let known = self.snap.as_ref().is_some_and(|s| s.model.name == "XG27ACSR") && self.has("menu");
+        MENU_ONLY.iter().filter(|m| known && m.0 == tab).map(|m| (m.1, m.2)).collect()
+    }
+
+    fn menu_only(&mut self, ui: &mut Ui, tab: Tab) {
+        let there = self.menu_only_of(tab);
+        if !there.is_empty() {
+            tidy_ui::card(ui, Some("In the monitor's menu"), |ui| self.menu_only_rows(ui, &there));
+        }
+    }
+
+    /// Marks what a **Show** button led to.
+    fn point_at(&mut self, ui: &Ui, area: egui::Rect, ids: &[&str]) {
+        if self.shown.is_some_and(|id| ids.contains(&id)) {
+            let t = tidy_ui::Theme::of(ui.ctx());
+            ui.painter().rect_stroke(area.expand(4.0), tidy_ui::size::RADIUS, egui::Stroke::new(2.0, t.accent), egui::StrokeKind::Outside);
+            if !self.pointed {
+                self.pointed = true;
+                ui.scroll_to_rect(area, Some(egui::Align::Center));
+            }
+        }
+    }
+
+    /// Why the last change of a setting did not happen.
+    fn failed(&self, ui: &mut Ui, id: &str) {
+        if let Some(e) = self.errors.get(id) {
+            look::small(ui, e, Tone::Error);
+            ui.add_space(6.0);
+        }
     }
 
     /// Lines for these settings, as far as the monitor has them.
@@ -206,13 +322,21 @@ impl MonitorState {
             if n > 0 {
                 tidy_ui::rule(ui);
             }
-            self.setting(ui, f);
+            match f.id {
+                "menu" => self.menu_keys(ui),
+                "move" => self.arrows(ui),
+                _ => self.setting(ui, f),
+            }
+            if f.id == "shadows" {
+                self.shadow_picture(ui);
+            }
         }
     }
 
     /// One setting: its name, why it is locked if it is, and its control.
     fn setting(&mut self, ui: &mut Ui, f: &'static Feature) {
         let Some(snap) = self.snap.as_ref() else { return };
+        let start = ui.cursor().min;
         let lock = snap.lock(f);
         let silent = snap.state(f) == State::NoAnswer;
         let hint = match lock {
@@ -236,31 +360,42 @@ impl MonitorState {
                         ask = Some(Danger::Monitor(f.id));
                     }
                 }
+                // locked since before it was first read
+                (_, None) if lock.is_some() => {}
                 (_, None) => _ = look::text(ui, if silent { "No answer" } else { "Reading" }, Tone::Dim),
                 (_, Some(value)) => new = controls::control(ui, f, snap, value),
             });
             look::small_dot(ui, sent.then_some(tidy_ui::Theme::of(ui.ctx()).dim));
         });
-        if let Some(e) = self.errors.get(f.id) {
-            look::small(ui, e, Tone::Error);
-            ui.add_space(6.0);
-        }
+        let row = egui::Rect::from_min_max(start, egui::pos2(ui.max_rect().right(), ui.min_rect().bottom()));
+        self.point_at(ui, row, &[f.id]);
+        self.failed(ui, f.id);
         self.ask = ask.or(self.ask);
         self.go = go.or(self.go);
         if let Some(value) = new {
-            if f.id == "input" && setup::leaves(&self.connector, f, self.value("input"), value) {
-                self.ask = Some(Danger::Input(value));
-            } else {
-                self.set(f.id, value);
-            }
+            self.choose(f, value);
         }
     }
 }
 
-/// The simulated monitors for `--demo`.
-pub fn demo_drivers(silent: bool) -> Vec<Arc<dyn Driver>> {
+/// The simulated monitors for `--demo`. Some pages show one in another state.
+pub fn demo_drivers(page: &str) -> Vec<Arc<dyn Driver>> {
     let mut first = demo::Fake::xg27acsr();
-    first.silent = silent;
+    match page {
+        "monitor-silent" => first.silent = true,
+        "monitor-elmb" => {
+            first.put(monitor::asus::TOGGLES, 0, 7);
+            first.put(monitor::asus::CLARITY, 3, 5);
+        }
+        "monitor-sync" => first.put(monitor::asus::BLUE_LIGHT, 0, 0),
+        "monitor-hdr" => first.put(monitor::asus::HDR, 0x0102, 0x0103),
+        "monitor-overlays" => {
+            for (code, value, max) in [(0xE3, 10, 15), (0xEA, 2, 2), (0xE4, 1, 5)] {
+                first.put(code, value, max);
+            }
+        }
+        _ => {}
+    }
     vec![Arc::new(MonitorDriver::simulated(first)), Arc::new(MonitorDriver::simulated(demo::Fake::plain()))]
 }
 
@@ -344,6 +479,18 @@ impl App {
                 m.refresh(self.tab);
             }
         }
+        // ELMB Sync and what it does can only be changed in the monitor's menu, so that page keeps looking
+        if open.is_some_and(|o| o.1 == Tab::Motion) && self.device().monitor.is_some() {
+            let now = ctx.input(|i| i.time);
+            if now - self.last_look >= LOOK_EVERY {
+                self.last_look = now;
+                if let Some(m) = self.device().monitor.as_ref().filter(|m| m.frames.is_none() && m.pending.is_empty()) {
+                    m.refresh(Tab::Motion);
+                    m.send(Job::Refresh(monitor::asus::MOTION.to_vec()));
+                }
+            }
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(LOOK_EVERY));
+        }
     }
 
     pub(super) fn monitor_page(&mut self, ui: &mut Ui, tab: Tab) {
@@ -363,12 +510,18 @@ impl App {
                 }
             }
             Tab::Colour => colour::page(ui, &mut m),
+            Tab::Motion => motion::page(ui, &mut m),
+            Tab::Overlays => overlays::page(ui, &mut m),
             Tab::Setup => setup::page(ui, &mut m),
             _ => picture::page(ui, &mut m),
         }
         self.confirm = m.ask.take().or(self.confirm);
-        if let Some(card) = m.go.take().and_then(|id| CARDS.iter().find(|c| c.ids.contains(&id))) {
+        if m.shown.is_some() && m.pointed && ui.input(|i| i.pointer.any_pressed()) {
+            m.shown = None;
+        }
+        if let Some((id, card)) = m.go.take().and_then(|id| Some((id, CARDS.iter().find(|c| c.ids.contains(&id))?))) {
             self.tab = card.tab;
+            (m.shown, m.pointed) = (Some(id), false);
         }
         if again {
             m = MonitorState::default();
@@ -389,11 +542,19 @@ mod tests {
     #[test]
     fn every_setting_has_one_place() {
         let placed: Vec<&str> = CARDS.iter().flat_map(|c| c.ids).copied().collect();
-        for f in standard::FEATURES {
-            assert_eq!(placed.iter().filter(|id| **id == f.id).count(), 1, "{}", f.id);
+        let known: BTreeSet<&str> = standard::FEATURES.iter().chain(monitor::asus::all()).map(|f| f.id).collect();
+        for id in &known {
+            assert_eq!(placed.iter().filter(|p| *p == id).count(), 1, "{id}");
         }
         for id in placed {
-            assert!(standard::FEATURES.iter().any(|f| f.id == id), "{id} is not a setting");
+            assert!(known.contains(id), "{id} is not a setting");
+        }
+    }
+
+    #[test]
+    fn a_lock_shows_a_setting_that_has_a_place() {
+        for id in ["hdr", "elmb", "vrr", "blue-light", "ascr", "mode", "temperature"] {
+            assert!(CARDS.iter().any(|c| c.ids.contains(&id)), "{id}");
         }
     }
 

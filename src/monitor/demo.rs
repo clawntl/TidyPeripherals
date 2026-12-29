@@ -121,7 +121,6 @@ impl Fake {
     }
 
     /// As if done in the monitor's own menu.
-    #[cfg(test)]
     pub fn put(&mut self, code: u8, current: u16, max: u16) {
         self.values.insert(code, Vcp { current, max });
         self.settle();

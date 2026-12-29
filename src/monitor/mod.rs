@@ -136,11 +136,11 @@ impl Snapshot {
         self.state(self.model.feature(id)?).value()
     }
 
-    /// The value to show: the one from before while it is locked.
+    /// The value to show: the one from before while it is locked, if there was one.
     pub fn last(&self, f: &Feature) -> Option<u16> {
         match self.state(f) {
             State::Value(v) => Some(v),
-            State::Locked => Some(self.open.get(&f.code).map_or(0, |o| f.part_of(o.current))),
+            State::Locked => self.open.get(&f.code).map(|o| f.part_of(o.current)),
             _ => None,
         }
     }
@@ -183,7 +183,6 @@ pub enum Job {
         value: u16,
     },
     /// Variable refresh rate, ELMB, or neither.
-    #[allow(dead_code)] // its page comes next
     Frames(Frames),
     /// Every advertised code with its value, as text to send to someone.
     Report,

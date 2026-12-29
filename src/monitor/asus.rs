@@ -22,7 +22,7 @@ pub const CLARITY: u8 = 0xEE;
 pub const TOGGLES: u8 = 0xFD;
 pub const BLUE_LIGHT: u8 = 0xE6;
 const MODE: u8 = 0xDC;
-const HDR: u8 = 0xE2;
+pub const HDR: u8 = 0xE2;
 const OVERDRIVE: u8 = 0xE0;
 const MORE_TOGGLES: u8 = 0xFC;
 const MENU_LOOK: u8 = 0xE9;
@@ -203,12 +203,12 @@ pub const MOVES: &[u16] = &[1, 2, 3, 4];
 static COMMON: &[Feature] = &[
     Feature::choice("input", "Input", INPUT, INPUTS).other("Input"),
     Feature::choice("temperature", "Colour temperature", TEMPERATURE, standard::TEMPERATURES).other("Preset").after(&[RED, GREEN, BLUE], 300),
-    Feature::choice("gamma", "Gamma", 0x72, GAMMAS).mask(0xFF00).hint("How dark the tones in the middle are. 2.2 is normal"),
+    Feature::choice("gamma", "Gamma", 0x72, GAMMAS).mask(0xFF00).hint("2.2 is normal"),
     Feature::bit("auto-input", "Find the input by itself", MORE_TOGGLES, 4).hint("Goes to another input when this one has no signal"),
     Feature::bit("power-light", "Power light", MORE_TOGGLES, 0),
     Feature::bit("power-lock", "Lock the power button", MORE_TOGGLES, 1),
     Feature::bit("key-lock", "Lock the other buttons", MORE_TOGGLES, 2),
-    Feature::range("menu-time", "Closes after", MENU_LOOK).part(0x00FF).hint("Seconds without a press"),
+    Feature::range("menu-time", "Closes after", MENU_LOOK).part(0x00FF).hint("Seconds"),
     Feature::range("menu-clear", "See-through", MENU_LOOK).part(0xFF00),
     Feature::action("menu", "Menu keys", 0xEB, MENU_KEYS),
     Feature::action("reset-mode", "Reset this mode", 0xEC, &[1]).listed().after(PICTURE, 500),
@@ -217,10 +217,10 @@ static COMMON: &[Feature] = &[
 
 static GAMING: &[Feature] = &[
     Feature::choice("mode", "Picture mode", MODE, GAME_MODES).part(0x00FF).hint("GameVisual").after(PICTURE, 1000),
-    Feature::choice("space", "Colour space", MODE, SPACES).part(0xFF00).hint("Which colours the monitor can show").after(&[TEMPERATURE, RED, GREEN, BLUE], 300),
+    Feature::choice("space", "Colour space", MODE, SPACES).part(0xFF00).after(&[TEMPERATURE, RED, GREEN, BLUE], 300),
     Feature::choice("shadows", "Shadow Boost", 0xE5, SHADOWS).level().hint("Brightens what is dark"),
     Feature::choice("blue-light", "Blue light filter", BLUE_LIGHT, LEVELS).level().hint("Warmer, for the evening").after(&[BRIGHTNESS, BLUE, CLARITY], 300),
-    Feature::choice("smart-pixel", "Smart Pixel", 0xD1, LEVELS).level().hint("Dims some of the pixels to save power"),
+    Feature::choice("smart-pixel", "Smart Pixel", 0xD1, LEVELS).level().hint("Saves power"),
     Feature::range("overdrive", "Overdrive", OVERDRIVE).level().hint("Too much of it leaves bright trails"),
     Feature::choice("fps", "Frame rate", 0xEA, COUNTER).hint("FPS counter"),
     Feature::choice("timer", "Timer", 0xE4, TIMES).hint("Minutes"),
@@ -234,10 +234,10 @@ static GAMING: &[Feature] = &[
 static GAMING_NEW: &[Feature] = &[
     Feature::choice("hdr", "HDR mode", HDR, HDR_MODES).mask(0xFFFF).after(PICTURE, 1000),
     Feature::choice("crosshair", "Crosshair", 0xE3, CROSSHAIRS),
-    Feature::choice("saving", "Power", 0xE1, POWER).after(&[BRIGHTNESS], 500),
+    Feature::choice("saving", "Power mode", 0xE1, POWER).after(&[BRIGHTNESS], 500),
     Feature::bit("vrr", "Variable refresh rate", TOGGLES, 0).mode().after(MOTION, 300),
     Feature::bit("ascr", "Dynamic contrast", TOGGLES, 1).hint("ASCR: changes the backlight with the picture").after(&[BRIGHTNESS, CLARITY], 300),
-    Feature::bit("sniper", "Sniper", TOGGLES, 2).hint("Enlarges the middle. How much is set in the monitor's menu"),
+    Feature::bit("sniper", "Sniper", TOGGLES, 2).hint("Enlarges the middle of the screen"),
     Feature::range("elmb", "Clarity level", CLARITY).mask(0x00FF).level().hint("Higher is sharper and darker").after(MOTION, 300),
 ];
 
@@ -254,6 +254,12 @@ static SIX_AXES: &[Feature] = &[
 
 /// ROG calls sharpness VividPixel.
 static VIVID_PIXEL: Feature = Feature::range("sharpness", "Sharpness", 0x87).step(10).hint("VividPixel");
+
+/// Every setting of any line.
+#[cfg(test)]
+pub fn all() -> impl Iterator<Item = &'static Feature> {
+    COMMON.iter().chain(GAMING).chain(GAMING_NEW).chain(SIX_AXES).chain([&VIVID_PIXEL])
+}
 
 /// The settings this monitor has. Those of `standard.rs` that ASUS does not change are among them.
 pub fn features(kind: Kind, name: &str, caps: &Capabilities) -> Vec<&'static Feature> {

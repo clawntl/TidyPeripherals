@@ -21,7 +21,8 @@ Options:
 - `--screenshot <file.png> --page <page>` draws the window, saves a picture and exits. Pages: `home`,
   `keys`, `lighting`, `colour`, `macros`, `settings`, `mouse`, `mouse-device`, `x78`, `x78-lighting`,
   `x78-any`, `about`, `fw-update`, `fw-replug`, `app-update`, `flashing`, `monitor`, `monitor-colour`,
-  `monitor-setup`, `monitor-device`, `monitor-silent`. `--small` draws the smallest window. `--click X,Y` (repeatable)
+  `monitor-motion`, `monitor-elmb`, `monitor-sync`, `monitor-overlays`, `monitor-setup`, `monitor-device`,
+  `monitor-hdr`, `monitor-silent`. `--small` draws the smallest window. `--click X,Y` (repeatable)
   clicks first, `--find TEXT` looks for a key, `--after SECONDS` waits longer. Nothing is saved, and the
   Apply button sends nothing. **QMK pages do write to a keyboard:** only click on them with the simulated one.
   A picture never
