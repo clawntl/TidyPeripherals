@@ -8,6 +8,14 @@ OpenPeriph has only read this monitor so far. The first change it makes is yours
 What every change should do: the monitor follows within a second, the app shows the new value and keeps showing it,
 and nothing else changes unless the list says so.
 
+## Result, 29 December 2026
+
+The owner tried a part of this list and stopped there: "All I've tried seems to work". Which points those were is not
+written down, so no box is ticked and no setting became "confirmed" by it.
+
+- The report has all 47 values as they were before the work, except the hours used (2 instead of 1).
+- One fault: the drawing of the buttons had the wrong order and only three of the five. Corrected after a photo.
+
 ## Before
 
 - [ ] AsusDisplay, display-toolkit's probe and any other monitor program are closed. An installed OpenPeriph too.

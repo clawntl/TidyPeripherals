@@ -497,12 +497,24 @@ pub fn crosshair(p: &Painter, c: Pos2, r: f32, name: &str) {
 /// Where the parts of [`back`] are.
 pub struct Back {
     pub ports: Vec<Rect>,
-    /// The two shortcut buttons, above and below the stick.
+    /// The two shortcut buttons.
     pub keys: [Pos2; 2],
+    /// The other buttons and what they are, where that is known.
+    pub others: Vec<(Rect, &'static str)>,
+}
+
+/// The buttons that a monitor has at its side.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Buttons {
+    None,
+    /// It has two shortcut buttons. Where they are, and what else there is, is not known.
+    Shortcuts,
+    /// From the top: 5-way button, close, shortcut 1, shortcut 2, power. As on the XG27ACSR.
+    Five,
 }
 
 /// The back of a monitor with these connections. It shows which there are, not where.
-pub fn back(p: &Painter, area: Rect, ports: &[&str], used: Option<usize>, keys: bool, t: &Theme) -> Back {
+pub fn back(p: &Painter, area: Rect, ports: &[&str], used: Option<usize>, buttons: Buttons, t: &Theme) -> Back {
     let body = if t.dark { Color32::from_rgb(46, 49, 57) } else { Color32::from_rgb(70, 74, 84) };
     p.add(shadow(area.width() * 0.6).as_shape(area, 14));
     p.rect_filled(area, 14, body);
@@ -512,7 +524,7 @@ pub fn back(p: &Painter, area: Rect, ports: &[&str], used: Option<usize>, keys: 
     p.rect_filled(stand, 8.0, lerp_colour(body, Color32::BLACK, 0.18));
     p.circle_filled(stand.center(), stand.width() * 0.26, lerp_colour(body, Color32::BLACK, 0.34));
 
-    let right = area.right() - if keys { 46.0 } else { 14.0 };
+    let right = area.right() - if buttons == Buttons::None { 14.0 } else { 46.0 };
     let room = (right - area.left() - 14.0) / ports.len().max(1) as f32;
     let wide = room.min(112.0);
     let start = area.left() + 14.0 + ((right - area.left() - 14.0) - wide * ports.len() as f32) / 2.0;
@@ -527,16 +539,40 @@ pub fn back(p: &Painter, area: Rect, ports: &[&str], used: Option<usize>, keys: 
     }
     let x = area.right() - 22.0;
     let y = area.center().y;
-    let at = [pos2(x, y - 34.0), pos2(x, y + 34.0)];
-    if keys {
-        let metal = lerp_colour(body, Color32::WHITE, 0.3);
-        for c in at {
-            p.rect_filled(Rect::from_center_size(c, vec2(18.0, 12.0)), 4.0, metal);
+    let metal = lerp_colour(body, Color32::WHITE, 0.3);
+    let place = |down: f32| Rect::from_center_size(pos2(x, y + down), vec2(24.0, 18.0));
+    let mut others = Vec::new();
+    let keys = if buttons == Buttons::Five { [place(0.0), place(31.0)] } else { [place(-34.0), place(34.0)] };
+    if buttons != Buttons::None {
+        for (key, name) in keys.iter().zip(["1", "2"]) {
+            p.rect_filled(*key, 5.0, metal);
+            words(p, key.center(), Align2::CENTER_CENTER, name, Color32::WHITE);
         }
-        p.circle_filled(pos2(x, y), 11.0, metal);
-        p.circle_filled(pos2(x, y), 6.0, Color32::from_rgb(206, 60, 58));
     }
-    Back { ports: out, keys: at }
+    if buttons == Buttons::Five {
+        let line = Stroke::new(1.8, Color32::WHITE);
+        let stick = place(-62.0);
+        let c = stick.center();
+        p.circle_filled(c, 13.0, metal);
+        p.circle_filled(c, 3.0, Color32::WHITE);
+        for (dx, dy) in [(0.0, -1.0), (0.0, 1.0), (-1.0, 0.0), (1.0, 0.0)] {
+            let (out, side) = (vec2(dx, dy), vec2(dy, dx) * 2.5);
+            p.add(Shape::convex_polygon(vec![c + out * 9.5, c + out * 6.0 + side, c + out * 6.0 - side], Color32::WHITE, Stroke::NONE));
+        }
+        let close = place(-31.0);
+        p.rect_filled(close, 5.0, metal);
+        let c = close.center();
+        p.line_segment([c + vec2(-3.5, -3.5), c + vec2(3.5, 3.5)], line);
+        p.line_segment([c + vec2(-3.5, 3.5), c + vec2(3.5, -3.5)], line);
+        let power = place(62.0);
+        p.rect_filled(power, 5.0, metal);
+        let c = power.center() + vec2(0.0, 0.5);
+        let ring = (0..=20).map(|i| (-50.0 + 14.0 * i as f32).to_radians()).map(|a| c + vec2(a.cos(), a.sin()) * 5.0);
+        p.add(Shape::line(ring.collect(), line));
+        p.line_segment([c + vec2(0.0, -6.5), c + vec2(0.0, -1.0)], line);
+        others = vec![(stick, "5-way button: opens the menu"), (close, "Close button"), (power, "Power button")];
+    }
+    Back { ports: out, keys: keys.map(|k| k.right_center()), others }
 }
 
 /// The socket of a connection.

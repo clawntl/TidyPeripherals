@@ -196,6 +196,9 @@ without listing `D3`: display-toolkit found nothing readable on its PG32UCWM, an
 
 `GameVisual` on the esports models: 4, 12 and 13 are User 1 to 3, B, C and D are FPS 1 to 3, 8 MOBA, A sRGB.
 
+The XG27ACSR has five buttons at its right edge, from the top: 5-way button, close, shortcut 1, shortcut 2, power (Own).
+Only the two shortcuts can be given another function.
+
 ## Gaming, older table
 
 As above, with these differences: power saving, ASCR and HDR mode as in "Two tables", overdrive × 20, crosshair styles

@@ -6,8 +6,8 @@ settings over it. The settings are numbered codes, called VCP codes.
 Sources: VESA's DDC/CI 1.1 and MCCS (the list of standard codes), as used by
 [AsusDisplay](https://github.com/KharalDipendra/AsusDisplay) and
 [display-toolkit](https://github.com/feffelicious/display-toolkit) (both MIT; parts are ported, see
-[third-party.md](../third-party.md)), and Microsoft's documentation of `dxva2`. Read, but never written, on an
-XG27ACSR under Windows. **The Linux part has not been tried on hardware.**
+[third-party.md](../third-party.md)), and Microsoft's documentation of `dxva2`. Tried on an XG27ACSR
+under Windows: reading, and a part of the settings. **The Linux part has not been tried on hardware.**
 
 ASUS's own codes are in [asus-monitors.md](asus-monitors.md).
 

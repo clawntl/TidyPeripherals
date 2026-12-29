@@ -118,6 +118,11 @@ What differed from the plan, what was decided on the way, and what is still open
 - NVIDIA's I2C option in `docs/linux.md` is AsusDisplay's advice and was not tried.
 - The issue form uses the label "monitor". GitHub leaves it out until the repository has such a label.
 
+## After the owner's test
+
+- The result is at the top of `monitor-test.md`.
+- The order of the buttons is known for the XG27ACSR only. For others the drawing has just the shortcut buttons.
+
 ## Open points
 
 - **PG27UCWM with a smaller picture:** in its 24.5" and square modes it says "Dolby Vision" while HDR is off. OpenPeriph

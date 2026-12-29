@@ -19,7 +19,7 @@ ASUS monitors have many settings of their own. What OpenPeriph shows depends on 
 
 | Line | Names begin with | What works | Tried on hardware |
 |---|---|---|---|
-| Gaming | XG, PG, VG | Everything below | **XG27ACSR** under Windows: reading only so far |
+| Gaming | XG, PG, VG | Everything below | **XG27ACSR** under Windows: reading, and a part of the settings |
 | Gaming, older | for example XG27UQ | Picture mode, gamma, crosshair, timer, counter; others after **Try it** | No |
 | Gaming, OLED | for example PG32UCDM | The same as gaming, and **Panel care**: dimming, pixel cleaning, screen move, presence | No |
 | Esports | for example XG259QNS | The settings of any monitor | No |

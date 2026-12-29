@@ -243,6 +243,11 @@ fn lock(by: &'static str, show: &'static str) -> Option<Lock> {
 }
 
 impl super::Model {
+    /// Whether the order of the buttons at its side is known. Its owner sent a photo of an XG27ACSR.
+    pub fn knows_buttons(&self) -> bool {
+        self.name == "XG27ACSR"
+    }
+
     /// Whether this is a monitor of ASUS's of which only the standard settings are used, because no string of
     /// one of its kind is known yet. A report of its owner would change that.
     pub fn wants_report(&self) -> bool {

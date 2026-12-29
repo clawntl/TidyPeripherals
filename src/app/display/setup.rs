@@ -40,7 +40,17 @@ impl MonitorState {
         ui.add_space(8.0);
         let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 170.0), Sense::hover());
         let body = if keys.is_empty() { area } else { area.with_max_x(area.right() - BESIDE) };
-        let back = art::back(ui.painter(), body, &names, used, !keys.is_empty(), &t);
+        let buttons = match (keys.is_empty(), snap.model.knows_buttons()) {
+            (true, _) => art::Buttons::None,
+            (_, true) => art::Buttons::Five,
+            _ => art::Buttons::Shortcuts,
+        };
+        let back = art::back(ui.painter(), body, &names, used, buttons, &t);
+        for (place, name) in &back.others {
+            let button = ui.interact(*place, ui.scope_id().with(name), Sense::hover());
+            button.widget_info(|| WidgetInfo::labeled(Role::Image, true, *name));
+            button.on_hover_text(*name);
+        }
         let mut new = None;
         for (i, place) in back.ports.iter().enumerate() {
             let port = ui.interact(*place, ui.scope_id().with(("port", i)), Sense::click());
@@ -57,9 +67,10 @@ impl MonitorState {
             }
         }
         for (f, options) in &keys {
-            let at = back.keys[usize::from(f.id == "key-2")];
+            let second = f.id == "key-2";
+            let at = back.keys[usize::from(second)];
             let left = area.right() - BESIDE + 26.0;
-            let y = if at.y < area.center().y { area.top() + 40.0 } else { area.bottom() - 30.0 };
+            let y = if second { area.bottom() - 30.0 } else { area.top() + 40.0 };
             ui.painter().line(vec![at, pos2(area.right() - BESIDE + 6.0, at.y), pos2(left - 4.0, y)], Stroke::new(1.0, t.dim));
             let place = Rect::from_min_max(pos2(left, y - 34.0), pos2(area.right(), y + 16.0));
             // placed by hand: what follows goes under the whole drawing
@@ -78,7 +89,12 @@ impl MonitorState {
             }
         }
         ui.add_space(12.0);
-        look::small(ui, "Which connections there are, not exactly where. Click the one to show.", Tone::Dim);
+        let note = match buttons {
+            art::Buttons::Five => "The buttons are in the order you see from the front. Which connections there are, not exactly where. Click the one to show.",
+            art::Buttons::Shortcuts => "Which connections and shortcut buttons there are, not exactly where. Click the connection to show.",
+            art::Buttons::None => "Which connections there are, not exactly where. Click the one to show.",
+        };
+        look::small(ui, note, Tone::Dim);
         ui.add_space(4.0);
         self.point_at(ui, area, &["input"]);
         for id in ["input", "key-1", "key-2"] {
