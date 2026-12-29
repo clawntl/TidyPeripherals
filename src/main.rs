@@ -8,6 +8,9 @@
 mod app;
 mod art;
 mod backdrop;
+// used from the next change on
+#[allow(dead_code)]
+mod ddc;
 mod device;
 mod drivers;
 mod hid;

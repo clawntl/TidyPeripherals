@@ -7,7 +7,7 @@ publisher = "clawntl"
 homepage = "https://github.com/clawntl/openperiph"
 license = "AGPL-3.0-only"
 license_file = "LICENSE"
-files = ["README.md", "CHANGELOG.md"]
+files = ["README.md", "CHANGELOG.md", "docs/third-party.md"]
 
 [windows]
 # Never change it: updates find the installed version by it.

@@ -642,7 +642,7 @@ pub fn udev_rule(vid: u16, pid: u16) -> String {
 /// password in a system window, then reloads udev. Linux only.
 #[cfg(target_os = "linux")]
 pub fn install_udev_rules(ids: &[(u16, u16)]) -> Result<(), String> {
-    install_rule_lines(&ids.iter().map(|&(v, p)| udev_rule(v, p)).collect::<Vec<_>>())
+    install_rule_lines(&ids.iter().map(|&(v, p)| udev_rule(v, p)).collect::<Vec<_>>(), false)
 }
 
 /// The rule line that lets the signed-in person use a whole USB device (its usbfs node), for
@@ -654,11 +654,32 @@ pub fn usb_udev_rule(vid: u16, pid: u16) -> String {
 
 #[cfg(target_os = "linux")]
 pub fn install_usb_udev_rules(ids: &[(u16, u16)]) -> Result<(), String> {
-    install_rule_lines(&ids.iter().map(|&(v, p)| usb_udev_rule(v, p)).collect::<Vec<_>>())
+    install_rule_lines(&ids.iter().map(|&(v, p)| usb_udev_rule(v, p)).collect::<Vec<_>>(), false)
+}
+
+/// The rules for monitors, which are reached over the I2C lines of a graphics card (PCI class 03): who may use
+/// them, and that the kernel's module for them is loaded. The same as in packaging/linux/60-openperiph.rules.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub const MONITOR_RULES: [&str; 2] = [
+    "SUBSYSTEM==\"i2c-dev\", KERNEL==\"i2c-[0-9]*\", ATTRS{class}==\"0x03*\", TAG+=\"uaccess\"",
+    "ACTION==\"add\", SUBSYSTEM==\"drm\", KERNEL==\"card[0-9]\", RUN{builtin}+=\"kmod load i2c-dev\"",
+];
+
+/// Lets the signed-in person use the monitors, now and after a restart.
+#[allow(dead_code)]
+#[cfg(target_os = "linux")]
+pub fn install_monitor_access() -> Result<(), String> {
+    install_rule_lines(&MONITOR_RULES.map(String::from), true)
+}
+
+#[allow(dead_code)]
+#[cfg(not(target_os = "linux"))]
+pub fn install_monitor_access() -> Result<(), String> {
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]
-fn install_rule_lines(lines: &[String]) -> Result<(), String> {
+fn install_rule_lines(lines: &[String], monitors: bool) -> Result<(), String> {
     let existing = std::fs::read_to_string(UDEV_RULES).unwrap_or_default();
     let mut text = if existing.is_empty() { "# OpenPeriph: let the signed-in user talk to these devices' HID interfaces\n".to_string() } else { existing.clone() };
     for line in lines {
@@ -671,13 +692,24 @@ fn install_rule_lines(lines: &[String]) -> Result<(), String> {
             text.push('\n');
         }
     }
-    if text == existing {
+    // for monitors the module may still have to be loaded
+    if text == existing && !monitors {
         return Ok(());
     }
     let tmp = std::env::temp_dir().join("openperiph-udev.rules");
     std::fs::write(&tmp, &text).map_err(|e| e.to_string())?;
-    let script =
-        format!("install -m 0644 '{}' '{}' && udevadm control --reload && udevadm trigger --subsystem-match=hidraw --subsystem-match=usb", tmp.display(), UDEV_RULES);
+    let (module, also) = if monitors {
+        (
+            "mkdir -p /etc/modules-load.d && echo i2c-dev > /etc/modules-load.d/openperiph.conf && modprobe i2c-dev && ",
+            " --subsystem-match=i2c-dev && udevadm settle --timeout=5",
+        )
+    } else {
+        ("", "")
+    };
+    let script = format!(
+        "install -m 0644 '{}' '{UDEV_RULES}' && {module}udevadm control --reload && udevadm trigger --subsystem-match=hidraw --subsystem-match=usb{also}",
+        tmp.display()
+    );
     let status = std::process::Command::new("pkexec")
         .args(["sh", "-c", &script])
         .status()
@@ -699,6 +731,14 @@ pub fn install_udev_rules(_ids: &[(u16, u16)]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_package_has_the_same_rules_for_monitors() {
+        let packaged = include_str!("../packaging/linux/60-openperiph.rules");
+        for rule in MONITOR_RULES {
+            assert!(packaged.lines().any(|l| l == rule), "{rule}");
+        }
+    }
 
     /// Read-only: lists the CIY X78's HID collections. Run with
     /// `cargo test list_keyboard_collections -- --ignored --nocapture`.

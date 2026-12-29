@@ -1,4 +1,4 @@
-# OpenPeriph: lets the signed-in user use these devices' HID interfaces without root.
+# OpenPeriph: lets the signed-in user use these devices without root.
 # Other QMK keyboards get a line added by the app's "Allow access" button.
 
 # Cooler Master SK620 running QMK, and its Holtek bootloader (firmware updates)
@@ -9,3 +9,7 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="258a", ATTRS{idProduct}=="0016", MODE="0660
 # Attack Shark R5 ULTRA mouse: cable and receiver
 KERNEL=="hidraw*", ATTRS{idVendor}=="373e", ATTRS{idProduct}=="0046", MODE="0660", TAG+="uaccess"
 KERNEL=="hidraw*", ATTRS{idVendor}=="373e", ATTRS{idProduct}=="0047", MODE="0660", TAG+="uaccess"
+
+# Monitors: the I2C lines of graphics cards (PCI class 03) and nothing else on I2C, and the module that offers them
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-[0-9]*", ATTRS{class}=="0x03*", TAG+="uaccess"
+ACTION=="add", SUBSYSTEM=="drm", KERNEL=="card[0-9]", RUN{builtin}+="kmod load i2c-dev"
