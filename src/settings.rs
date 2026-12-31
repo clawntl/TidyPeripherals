@@ -20,7 +20,7 @@ pub enum Look {
 #[serde(default)]
 pub struct Settings {
     pub look: Look,
-    /// Look for updates when the app starts.
+    /// Look for updates when the app starts, and every six hours.
     pub update_check: bool,
     /// Offer pre-releases as well.
     pub previews: bool,
@@ -33,11 +33,23 @@ pub struct Settings {
     /// The tiles in its menu, by the device's id: only for those that were arranged.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub tiles: BTreeMap<String, Vec<String>>,
+    /// Not a choice: the version that the icon has told about last.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub told_update: Option<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { look: Look::System, update_check: true, previews: false, background: "plain".into(), tray: false, close_to_tray: true, tiles: BTreeMap::new() }
+        Self {
+            look: Look::System,
+            update_check: true,
+            previews: false,
+            background: "plain".into(),
+            tray: false,
+            close_to_tray: true,
+            tiles: BTreeMap::new(),
+            told_update: None,
+        }
     }
 }
 

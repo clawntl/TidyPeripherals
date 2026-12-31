@@ -26,22 +26,65 @@ pub enum Section {
 
 const PAGE: &str = "https://github.com/clawntl/openperiph";
 
-pub fn updates() -> Updates {
-    Updates::new("OpenPeriph", update::App::new("clawntl/openperiph", "openperiph", env!("CARGO_PKG_VERSION")))
+/// `releases` is the address of a pretend GitHub, for checks.
+pub fn updates(releases: Option<String>) -> Updates {
+    let mut app = update::App::new("clawntl/openperiph", "openperiph", env!("CARGO_PKG_VERSION"));
+    if let Some(address) = releases {
+        app.api = address;
+    }
+    Updates::new("OpenPeriph", app)
 }
 
-fn options(s: &Settings) -> Options {
+pub(super) fn options(s: &Settings) -> Options {
     Options { preview: s.previews, automatic: s.update_check }
 }
 
 impl App {
+    /// Looks for updates, also while the window is away.
+    pub(super) fn poll_updates(&mut self, ctx: &egui::Context) {
+        let mut options = options(&self.settings.value);
+        options.automatic &= self.look_for_updates;
+        self.updates.poll(ctx, &options);
+        // An installer waits for the app to end, and without a window no page says so.
+        if self.away() && *self.updates.updater().progress() == update::Progress::Quit {
+            self.leave(ctx, Some(Asked::Close));
+        }
+    }
+
+    /// Asks about an update, on every page. Not on top of another question.
+    pub(super) fn update_dialog(&mut self, ui: &mut Ui) {
+        if !self.flashing() {
+            let asked = self.updates.prompt(ui, &options(&self.settings.value));
+            self.leave(ui.ctx(), asked);
+        }
+    }
+
+    /// Whether a keyboard is getting new firmware. The app must not end then.
+    fn flashing(&self) -> bool {
+        self.devices.iter().any(|d| d.qmk.as_ref().is_some_and(|q| q.flashing()))
+    }
+
+    /// Ends the app if an update needs that.
+    fn leave(&mut self, ctx: &egui::Context, asked: Option<Asked>) {
+        // it is asked again in the next frame
+        let Some(asked) = asked.filter(|_| !self.flashing()) else { return };
+        self.save_settings();
+        if asked == Asked::Restart {
+            let updates = std::mem::replace(&mut self.updates, updates(None));
+            *self.restart.borrow_mut() = Some(updates);
+        }
+        #[cfg(windows)]
+        {
+            self.tray.leaving = true;
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        ctx.request_repaint();
+    }
+
     pub(super) fn frame(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.apply_look(&ctx);
         self.backdrop.paint(ui);
-        let mut options = options(&self.settings.value);
-        options.automatic &= self.look_for_updates;
-        self.updates.poll(&ctx, &options);
         self.status_bar(ui);
         tidy_ui::sidebar(ui, |ui| self.sidebar(ui));
         tidy_ui::page(ui, |ui| {
@@ -119,8 +162,14 @@ impl App {
                 }
             });
         }
-        let news = self.updates.available(&options(&self.settings.value));
+        let options = options(&self.settings.value);
+        let news = self.updates.available(&options);
+        let flashing = self.flashing();
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+            if self.updates.reminds(&options) {
+                ui.add_enabled_ui(!flashing, |ui| self.updates.reminder(ui, &options));
+                ui.add_space(4.0);
+            }
             tidy_ui::groove(ui, |ui| {
                 let row = Row { name: "Settings", icon: Some(Glyph::Gear.into()), selected: self.view == View::Settings, changed: news, ..Row::default() };
                 if tidy_ui::list_row(ui, row).clicked() {
@@ -284,7 +333,7 @@ impl App {
 
     fn updates_page(&mut self, ui: &mut Ui) {
         // Installing ends the app, and that must not happen while a keyboard gets its firmware.
-        if self.devices.iter().any(|d| d.qmk.as_ref().is_some_and(|q| q.flashing())) {
+        if self.flashing() {
             look::banner(ui, "A keyboard is getting new firmware. Updates can be installed after that.", Tone::Warning);
             ui.disable();
         }
@@ -292,16 +341,6 @@ impl App {
         let asked = self.updates.page(ui, &mut options);
         self.settings.value.previews = options.preview;
         self.settings.value.update_check = options.automatic;
-        let Some(asked) = asked else { return };
-        self.save_settings();
-        if asked == Asked::Restart {
-            let updates = std::mem::replace(&mut self.updates, updates());
-            *self.restart.borrow_mut() = Some(updates);
-        }
-        #[cfg(windows)]
-        {
-            self.tray.leaving = true;
-        }
-        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        self.leave(ui.ctx(), asked);
     }
 }

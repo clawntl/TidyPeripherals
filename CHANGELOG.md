@@ -5,6 +5,13 @@ turns that heading into the new version, and the section becomes the release not
 
 ## Unreleased
 
+- OpenPeriph asks when there is an update, and shows what is new. A button at the bottom of the list at the left stays
+  until you install it.
+- **Windows:** the menu of the icon next to the clock says so too, with one silent notification for each version.
+- It looks for updates every 6 hours while it runs, not only when it starts. **Check for updates automatically** in
+  Settings switches this off.
+- The release notes in Settings are easier to read.
+
 ## v0.7.1 (2026-12-29)
 
 - The menu of the icon next to the clock has many more settings of a monitor, and some more of a mouse. Its **tiles**
