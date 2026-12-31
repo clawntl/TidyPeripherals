@@ -60,9 +60,10 @@ packages install these rules. Otherwise, OpenPeriph shows **Allow access** and a
 
 ## Updates
 
-OpenPeriph looks for a newer version when it starts and marks **Settings** with a dot when there is one.
-**Settings → Updates** installs it: the download is checked, installed, and the app starts again. You can
-also get previews there, go back to an older version, or switch the check off.
+OpenPeriph looks for a newer version when it starts and every 6 hours while it runs. It asks you once for each
+version, and keeps a button for it at the bottom of the list at the left. On Windows, the icon next to the clock
+says so too. Nothing is installed before you click: then the download is checked, installed, and the app starts
+again. In **Settings → Updates** you can also get previews, go back to an older version, or switch the check off.
 
 Keyboards with firmware updates (the SK620) are checked when you plug them in, and you're asked first.
 

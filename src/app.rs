@@ -253,6 +253,7 @@ impl App {
                 d.lighting.effect = i;
             }
         }
+        let releases = value("--releases").filter(|_| cfg!(debug_assertions));
         App {
             ctx: ctx.clone(),
             live,
@@ -260,8 +261,8 @@ impl App {
             look_once,
             backdrop: Backdrop::default(),
             pictures: home::Pictures::default(),
-            updates: shell::updates(),
-            look_for_updates: live && !flag("--no-update-check"),
+            look_for_updates: (live || releases.is_some()) && !flag("--no-update-check"),
+            updates: shell::updates(releases),
             restart,
             #[cfg(windows)]
             tray: tray::State::new(hidden),
@@ -611,6 +612,7 @@ impl eframe::App for App {
     /// Also while the window is away.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll(ctx);
+        self.poll_updates(ctx);
         #[cfg(windows)]
         self.tray(ctx);
     }

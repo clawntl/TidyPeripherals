@@ -19,6 +19,8 @@ Options:
 - `--tray` starts without the window if the icon next to the clock is switched on. **Start with Windows** uses it.
 - `--demo` adds a simulated SK620 and two simulated monitors, so you can try their pages without them.
 - `--look light|dark` for this run only, `--no-update-check`.
+- `--releases <address>`, in debug builds only, looks for updates at a pretend GitHub: a server that has
+  `/repos/clawntl/openperiph/releases?per_page=100`. With `--screenshot`, it shows the question about an update.
 - `--screenshot <file.png> --page <page>` draws the window, saves a picture and exits. Pages: `home`,
   `keys`, `lighting`, `colour`, `macros`, `settings`, `mouse`, `mouse-device`, `x78`, `x78-lighting`,
   `x78-any`, `about`, `fw-update`, `fw-replug`, `app-update`, `flashing`, `monitor`, `monitor-colour`,
@@ -116,7 +118,7 @@ To release:
 2. On GitHub, open **Actions → Build → Run workflow** and pick what kind of release it is.
 
 The workflow raises the version, builds everything and publishes the release. Installed copies of
-OpenPeriph offer the update when they start. Ordinary pushes are only built, never released.
+OpenPeriph offer the update when they start, or within 6 hours. Ordinary pushes are only built, never released.
 
 ## Credits
 

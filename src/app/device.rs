@@ -338,7 +338,10 @@ impl App {
         if self.replug_dialog(ui) || self.firmware_dialog(ui) {
             return;
         }
-        let Some(danger) = self.confirm else { return };
+        let Some(danger) = self.confirm else {
+            self.update_dialog(ui);
+            return;
+        };
         let (title, text, button) = danger.texts();
         let change = match danger {
             Danger::Try(id, to) => self.device().monitor.as_ref().and_then(|m| m.names_change(id, to)),

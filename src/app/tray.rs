@@ -12,7 +12,7 @@ use eframe::egui::{self, Align, Layout, ThemePreference, Ui};
 use tidy_tray::Panel;
 use tidy_ui::{Edit, Glyph, More, Pressed, Row, Status, Tile};
 
-use super::{App, DeviceEntry, View};
+use super::{shell, App, DeviceEntry, View};
 use crate::device::DeviceKind;
 use crate::qmk::menus::{show_if, ControlKind};
 use crate::settings::Look;
@@ -138,6 +138,8 @@ impl Device {
 pub struct Shown {
     pub look: Look,
     pub devices: Vec<Device>,
+    /// The version that the app can be updated to.
+    pub update: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -146,6 +148,8 @@ pub enum Ask {
     Opened,
     /// Show the window, with the settings of this device.
     Settings(Option<usize>),
+    /// Show the window, where the update can be installed.
+    Update,
     Quit,
     Set(usize, Id, i64),
     /// The tiles were arranged, or are to be as at first.
@@ -189,6 +193,13 @@ impl Content {
             d
         });
         let choice = device.as_ref().and_then(|d| d.items.iter().find(|i| Some(i.id) == self.choosing));
+        let arranging = self.editing && device.as_ref().is_some_and(|d| !d.items.is_empty());
+        if let Some(version) = shown.update.as_ref().filter(|_| !arranging && choice.is_none()) {
+            if tidy_update_ui::notice(ui, version) {
+                ask(Ask::Update);
+                panel.close();
+            }
+        }
         match (&device, choice) {
             (Some(d), _) if self.editing && !d.items.is_empty() => self.edit(ui, d, ask),
 
@@ -450,6 +461,9 @@ impl Tray {
 
     fn update(&mut self, shown: Shown) {
         let mut tip = "OpenPeriph".to_string();
+        if let Some(version) = &shown.update {
+            tip += &format!("\nVersion {version} is available");
+        }
         for d in &shown.devices {
             tip += &format!("\n{}", d.name);
         }
@@ -525,6 +539,22 @@ impl App {
         if let Some((t, shown)) = self.tray.icon.as_mut().zip(shown) {
             t.update(shown);
         }
+        self.tell_update(ctx);
+    }
+
+    /// A notification for each new version, once, also when Windows starts again. None if the window is in front:
+    /// it asks by itself.
+    fn tell_update(&mut self, ctx: &egui::Context) {
+        let Some(version) = self.updates.newer(&shell::options(&self.settings.value)) else { return };
+        let Some(t) = &self.tray.icon else { return };
+        if self.settings.value.told_update.as_ref() == Some(&version) {
+            return;
+        }
+        if self.tray.away || !ctx.input(|i| i.focused) {
+            t.icon.notify(&format!("OpenPeriph {version} is available"), "Click here to update.");
+        }
+        self.settings.value.told_update = Some(version);
+        self.save_settings();
     }
 
     fn show_window(&mut self, ctx: &egui::Context) {
@@ -547,6 +577,10 @@ impl App {
                     Some(i) => self.open_device(i),
                     None => self.view = View::Home,
                 }
+                self.show_window(ctx);
+            }
+            Ask::Update => {
+                (self.view, self.section) = (View::Settings, shell::Section::Updates);
                 self.show_window(ctx);
             }
             Ask::Arrange(i, layout) => {
@@ -612,7 +646,11 @@ impl App {
             let layout = self.settings.value.tiles.get(&info.id).cloned();
             Device { index: i, name, glyph, state: (status, format!("{words}{battery}")), empty, items, levels, layout }
         };
-        Shown { look: self.settings.value.look, devices: self.visible_devices().into_iter().map(device).collect() }
+        Shown {
+            look: self.settings.value.look,
+            devices: self.visible_devices().into_iter().map(device).collect(),
+            update: self.updates.newer(&shell::options(&self.settings.value)),
+        }
     }
 }
 
@@ -911,6 +949,26 @@ mod tests {
         });
     }
 
+    #[test]
+    fn an_update_has_a_line_until_tiles_are_arranged() {
+        let driver = drivers::all().into_iter().find(|d| d.capabilities().mouse).unwrap();
+        let (items, levels) = entry(driver).quick();
+        let d = Device { index: 0, name: "M".into(), glyph: Glyph::Mouse, state: (Status::Good, String::new()), empty: "", items, levels, layout: None };
+        for devices in [vec![], vec![d]] {
+            let height = |update: Option<&str>, editing: bool| {
+                let shown = Shown { devices: devices.clone(), update: update.map(Into::into), ..Shown::default() };
+                let mut content = Content::default();
+                let image = tidy_tray::picture(WIDTH, 1.0, true, |ui, panel| {
+                    content.editing = editing;
+                    content.show(ui, panel, &shown, &mut |a| assert!(a == Ask::Opened, "{a:?}"));
+                });
+                image.resolution()[1]
+            };
+            assert!(height(Some("9.8.7"), false) > height(None, false));
+            assert_eq!(height(Some("9.8.7"), true) > height(None, true), devices.is_empty());
+        }
+    }
+
     /// `OPENPERIPH_PICTURES=<folder> cargo test menu_pictures -- --ignored` draws the menu with simulated devices.
     #[test]
     #[ignore]
@@ -970,6 +1028,8 @@ mod tests {
             for (dark, look) in [(true, "dark"), (false, "light")] {
                 let (draw, folder) = (&draw, &folder);
                 s.spawn(move || picture(&folder.join(format!("menu-none-{look}.png")), dark, &Shown::default(), &mut Content::default()));
+                let update = Shown { update: Some("9.8.7".into()), ..shown.clone() };
+                s.spawn(move || picture(&folder.join(format!("menu-update-{look}.png")), dark, &update, &mut Content::default()));
                 for (i, d) in shown.devices.iter().enumerate() {
                     s.spawn(move || draw(dark, look, i, d));
                 }
