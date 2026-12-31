@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws OpenPeriph's icon: a ring fading from pale green (top left) to blue (bottom right) with a
+"""Draws TidyPeripherals's icon: a ring fading from pale green (top left) to blue (bottom right) with a
 white dot, on a dark navy rounded square. Writes the Linux SVG, a 256 px PNG (window icon) and
 the Windows .ico. Run from the repository root: python3 tools/make_icons.py"""
 
@@ -49,9 +49,9 @@ def draw(size):
 
 
 big = draw(256)
-big.save("assets/icons/openperiph.png", optimize=True)
-draw(512).save("packaging/linux/openperiph-512.png", optimize=True)
-big.save("assets/icons/openperiph.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+big.save("assets/icons/tidyperipherals.png", optimize=True)
+draw(512).save("packaging/linux/tidyperipherals-512.png", optimize=True)
+big.save("assets/icons/tidyperipherals.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
@@ -68,5 +68,5 @@ svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="2
   <circle cx="176.8" cy="79.2" r="17.4" fill="#fff"/>
 </svg>
 """
-open("packaging/linux/openperiph.svg", "w").write(svg)
+open("packaging/linux/tidyperipherals.svg", "w").write(svg)
 print("icons written")

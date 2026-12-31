@@ -36,10 +36,10 @@ On Windows the system builds the packets, and does not show which code an answer
 | The line | `GetPhysicalMonitorsFromHMONITOR` | `/dev/i2c-N`: the connector's own, then its `ddc` link, then the graphics card's line whose EDID is the same |
 | Left out | built-in panels | eDP, LVDS and DSI; every I2C line that is not a graphics card's |
 
-- Memory modules and mainboard chips are on I2C too. OpenPeriph opens a line only if the kernel ties it to a
+- Memory modules and mainboard chips are on I2C too. TidyPeripherals opens a line only if the kernel ties it to a
   connector, or if its name is that of a graphics card's.
 - Looking for monitors does not use the line, so it can be done often.
-- Two monitors with the same picture (mirrored) on Windows cannot be told apart. OpenPeriph then refuses.
+- Two monitors with the same picture (mirrored) on Windows cannot be told apart. TidyPeripherals then refuses.
 
 ## The capabilities string
 

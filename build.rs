@@ -1,14 +1,14 @@
-//! On Windows, puts the app icon and version details into openperiph.exe, so Explorer, the
+//! On Windows, puts the app icon and version details into tidyperipherals.exe, so Explorer, the
 //! taskbar and the Start menu show the icon.
 
 fn main() {
-    println!("cargo:rerun-if-changed=assets/icons/openperiph.ico");
+    println!("cargo:rerun-if-changed=assets/icons/tidyperipherals.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("assets/icons/openperiph.ico");
-        res.set("ProductName", "OpenPeriph");
-        res.set("FileDescription", "OpenPeriph");
-        res.set("CompanyName", "OpenPeriph");
+        res.set_icon("assets/icons/tidyperipherals.ico");
+        res.set("ProductName", "TidyPeripherals");
+        res.set("FileDescription", "TidyPeripherals");
+        res.set("CompanyName", "TidyPeripherals");
         if let Err(e) = res.compile() {
             println!("cargo:warning=couldn't add the icon to the program: {e}");
         }

@@ -898,7 +898,7 @@ impl<N: Fn(Event)> Worker<N> {
         if !seen.tried.is_empty() {
             out += &format!("Tried and kept: {}\n", seen.tried.iter().cloned().collect::<Vec<_>>().join(", "));
         }
-        out += &format!("OpenPeriph {}, {}\n\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
+        out += &format!("TidyPeripherals {}, {}\n\n", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
         out += if m.caps.raw.is_empty() { "The monitor gives no capabilities string. These codes answered:" } else { &m.caps.raw };
         out += "\n\nCode  value/maximum\n";
         for code in m.caps.codes() {

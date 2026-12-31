@@ -1,39 +1,39 @@
 # Linux
 
-OpenPeriph runs on x86-64 Linux with glibc 2.35 or newer, under X11 or Wayland.
+TidyPeripherals runs on x86-64 Linux with glibc 2.35 or newer, under X11 or Wayland.
 
 ## Arch Linux and CachyOS
 
-Install the package from a [release](https://github.com/clawntl/openperiph/releases/latest),
+Install the package from a [release](https://github.com/clawntl/TidyPeripherals/releases/latest),
 after a full system upgrade:
 
 ```
 sudo pacman -Syu
-sudo pacman -U openperiph-*-x86_64.pkg.tar.zst
+sudo pacman -U tidyperipherals-*-x86_64.pkg.tar.zst
 ```
 
-The package installs `openperiph`, a menu entry, and udev rules for every supported device
-(including the SK620's bootloader), so nothing needs root. OpenPeriph updates the package itself
-when a new release comes out. Remove it with `sudo pacman -R openperiph`.
+The package installs `tidyperipherals`, a menu entry, and udev rules for every supported device
+(including the SK620's bootloader), so nothing needs root. TidyPeripherals updates the package itself
+when a new release comes out. Remove it with `sudo pacman -R tidyperipherals`.
 
 ## Debian and Ubuntu
 
 Install the package from a release. It has the same menu entry and udev rules:
 
 ```
-sudo apt install ./openperiph_*_amd64.deb
+sudo apt install ./tidyperipherals_*_amd64.deb
 ```
 
 ## Other distributions
 
-Unpack `openperiph-…-linux-x64.tar.gz` from a release and run the program. If you keep it in a folder you
-can write to, such as `~/.local/bin`, OpenPeriph can update itself.
+Unpack `tidyperipherals-…-linux-x64.tar.gz` from a release and run the program. If you keep it in a folder you
+can write to, such as `~/.local/bin`, TidyPeripherals can update itself.
 
 ## Device access (udev)
 
 Linux only lets root open HID devices until a udev rule allows it. When a device needs a rule,
-OpenPeriph shows **Allow access**. This adds a rule for that device to
-`/etc/udev/rules.d/61-openperiph-local.rules`, asking for your password through `pkexec`. Unplug
+TidyPeripherals shows **Allow access**. This adds a rule for that device to
+`/etc/udev/rules.d/61-tidyperipherals-local.rules`, asking for your password through `pkexec`. Unplug
 the device and plug it back in afterwards.
 
 To do it by hand instead, add a line like this for each device, then run
@@ -48,12 +48,12 @@ The USB ids are on each device's page under [devices](devices/).
 ## Monitors
 
 Monitors are reached through the I2C lines of the graphics card, `/dev/i2c-N`. **This has not been tried on real
-hardware yet**; a [report](https://github.com/clawntl/openperiph/issues/new?template=monitor_report.yml) is welcome.
+hardware yet**; a [report](https://github.com/clawntl/TidyPeripherals/issues/new?template=monitor_report.yml) is welcome.
 
 Two things are needed. The packages bring both, and **Allow access** sets them up otherwise:
 
 - The kernel module **`i2c-dev`**. The packages load it when the graphics card is found. Allow access writes
-  `/etc/modules-load.d/openperiph.conf` and loads it at once. By hand: `sudo modprobe i2c-dev`.
+  `/etc/modules-load.d/tidyperipherals.conf` and loads it at once. By hand: `sudo modprobe i2c-dev`.
 - A **udev rule** for the lines of graphics cards, and nothing else on I2C:
 
   ```

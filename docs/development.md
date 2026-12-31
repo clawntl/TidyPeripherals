@@ -1,6 +1,6 @@
 # Development
 
-OpenPeriph is written in Rust with [egui](https://github.com/emilk/egui).
+TidyPeripherals is written in Rust with [egui](https://github.com/emilk/egui).
 
 ## Building
 
@@ -10,8 +10,8 @@ You need the Rust toolchain. On Windows with the GNU toolchain, you also need Mi
 ```
 cargo build --release
 cargo test
-target\release\openperiph.exe      # Windows
-./target/release/openperiph         # Linux
+target\release\tidyperipherals.exe      # Windows
+./target/release/tidyperipherals         # Linux
 ```
 
 Options:
@@ -20,7 +20,7 @@ Options:
 - `--demo` adds a simulated SK620 and two simulated monitors, so you can try their pages without them.
 - `--look light|dark` for this run only, `--no-update-check`.
 - `--releases <address>`, in debug builds only, looks for updates at a pretend GitHub: a server that has
-  `/repos/clawntl/openperiph/releases?per_page=100`. With `--screenshot`, it shows the question about an update.
+  `/repos/clawntl/TidyPeripherals/releases?per_page=100`. With `--screenshot`, it shows the question about an update.
 - `--screenshot <file.png> --page <page>` draws the window, saves a picture and exits. Pages: `home`,
   `keys`, `keys-none` (no key chosen), `lighting`, `colour`, `macros`, `settings`, `mouse`, `mouse-device`, `x78`, `x78-lighting`,
   `x78-any`, `about`, `fw-update`, `fw-replug`, `app-update`, `flashing`, `monitor`, `monitor-colour`,
@@ -35,8 +35,8 @@ Options:
 
 Code is formatted with `cargo fmt` (see `rustfmt.toml`).
 
-The app icon (`assets/icons/`, `packaging/linux/openperiph.svg`) is drawn by
-`python3 tools/make_icons.py`. On Windows, `build.rs` puts it into `openperiph.exe`.
+The app icon (`assets/icons/`, `packaging/linux/tidyperipherals.svg`) is drawn by
+`python3 tools/make_icons.py`. On Windows, `build.rs` puts it into `tidyperipherals.exe`.
 
 The installer and the packages are made by tidy-kit's `tidy-pack` from `tidy.toml`.
 
@@ -76,7 +76,7 @@ in `src/qmk/definition.rs`.
 Any other device is a driver implementing the `Driver` trait in `src/device.rs`. The keyboard and
 mouse parts have empty defaults, so a driver only implements what its hardware has. See
 `src/drivers/ciy_x78` (keyboard) and `src/drivers/attack_shark_r5` (mouse), then add the driver to
-`src/drivers/mod.rs`. Add its USB ids to `packaging/linux/60-openperiph.rules`, and write down its
+`src/drivers/mod.rs`. Add its USB ids to `packaging/linux/60-tidyperipherals.rules`, and write down its
 protocol in `docs/protocols/`.
 
 ### A setting of a monitor
@@ -118,7 +118,7 @@ To release:
 2. On GitHub, open **Actions → Build → Run workflow** and pick what kind of release it is.
 
 The workflow raises the version, builds everything and publishes the release. Installed copies of
-OpenPeriph offer the update when they start, or within 6 hours. Ordinary pushes are only built, never released.
+TidyPeripherals offer the update when they start, or within 6 hours. Ordinary pushes are only built, never released.
 
 ## Credits
 

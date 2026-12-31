@@ -1,6 +1,6 @@
 # QMK and VIA keyboards
 
-OpenPeriph works with any keyboard running [QMK](https://qmk.fm) firmware built with VIA
+TidyPeripherals works with any keyboard running [QMK](https://qmk.fm) firmware built with VIA
 (`VIA_ENABLE = yes`). It finds the keyboard through QMK's raw HID interface, so there's nothing to
 set up. Changes are saved on the keyboard as you make them, as in VIA: there's no Apply button,
 and nothing has to keep running afterwards.
@@ -27,8 +27,8 @@ definition** (a JSON file). Lighting and macros work without one.
 - Bundled: the Cooler Master SK620.
 - Others: download the keyboard's JSON from [the-via/keyboards](https://github.com/the-via/keyboards)
   (folder `v3`) or get it from the keyboard's maker. Then import it on the keyboard's
-  **Keymap** or **Device** tab. OpenPeriph keeps a copy in its settings folder (`%APPDATA%\OpenPeriph\definitions` on
-  Windows, `~/.config/OpenPeriph/definitions` on Linux).
+  **Keymap** or **Device** tab. TidyPeripherals keeps a copy in its settings folder (`%APPDATA%\TidyPeripherals\definitions` on
+  Windows, `~/.config/TidyPeripherals/definitions` on Linux).
 
 Keyboards with an older VIA protocol than 12 (firmware from before QMK 0.20) aren't supported.
 

@@ -1,6 +1,6 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
-//! OpenPeriph: a simple settings app for PC devices, for Windows and Linux. Supported: any QMK
+//! TidyPeripherals: a simple settings app for PC devices, for Windows and Linux. Supported: any QMK
 //! keyboard with VIA (keymap, macros, lighting), the CIY X78 keyboard (key remapping and
 //! lighting), the Attack Shark R5 ULTRA mouse (DPI, polling, sensor, power) and monitors with DDC/CI.
 //! See docs/protocols/ for how the app talks to each.
@@ -30,7 +30,7 @@ const SMALLEST: [f32; 2] = [1040.0, 680.0];
 /// Starts next to the clock, without the window, if the icon is switched on. For the start with Windows.
 pub const TRAY: &str = "--tray";
 
-const HELP: &str = "openperiph [--tray] [--demo] [--look light|dark] [--small] [--no-update-check] [--find TEXT] [--monitor MODEL] [--page home|keys|keys-none|lighting|colour|macros|settings|mouse|mouse-device|monitor|monitor-colour|monitor-motion|monitor-elmb|monitor-sync|monitor-overlays|monitor-care|monitor-windows|monitor-setup|monitor-device|monitor-hdr|monitor-silent|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
+const HELP: &str = "tidyperipherals [--tray] [--demo] [--look light|dark] [--small] [--no-update-check] [--find TEXT] [--monitor MODEL] [--page home|keys|keys-none|lighting|colour|macros|settings|mouse|mouse-device|monitor|monitor-colour|monitor-motion|monitor-elmb|monitor-sync|monitor-overlays|monitor-care|monitor-windows|monitor-setup|monitor-device|monitor-hdr|monitor-silent|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
 
 fn main() -> eframe::Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -49,13 +49,16 @@ fn main() -> eframe::Result<()> {
     // for a check, a second one may be open
     let ordinary = args.iter().all(|a| a == TRAY);
     let hidden = live && args.iter().any(|a| a == TRAY) && settings::open().value.tray;
+    if live && ordinary {
+        let _ = tidy_app::startup::renamed("OpenPeriph", "openperiph", "TidyPeripherals", TRAY);
+    }
     let small = args.iter().any(|a| a == "--small");
     let restart = app::Restart::default();
     let left = restart.clone();
-    let mut start = tidy_app::Start::new("OpenPeriph", "openperiph")
+    let mut start = tidy_app::Start::new("TidyPeripherals", "tidyperipherals")
         .size(if small { SMALLEST } else { [1240.0, 800.0] }, SMALLEST)
-        .icon(include_bytes!("../assets/icons/openperiph.png"))
-        .running("OpenPeriph.Running")
+        .icon(include_bytes!("../assets/icons/tidyperipherals.png"))
+        .running("TidyPeripherals.Running")
         .hidden(hidden)
         .shot(shot);
     if ordinary {
@@ -68,7 +71,7 @@ fn main() -> eframe::Result<()> {
     // Only now, with the old window closed.
     if let Some(updates) = restart.take() {
         if let Err(e) = updates.restart() {
-            eprintln!("openperiph: {e}");
+            eprintln!("tidyperipherals: {e}");
         }
     }
     result

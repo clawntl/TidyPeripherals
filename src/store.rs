@@ -1,6 +1,6 @@
 //! Remembers each device's settings between runs (the keyboard can't report its key table back,
-//! so the app keeps its own copy). Stored as JSON under %APPDATA%\OpenPeriph on Windows and
-//! ~/.config/OpenPeriph on Linux, along with imported VIA keyboard definitions.
+//! so the app keeps its own copy). Stored as JSON under %APPDATA%\TidyPeripherals on Windows and
+//! ~/.config/TidyPeripherals on Linux, along with imported VIA keyboard definitions.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -26,11 +26,13 @@ pub fn dir() -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute()))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    let dir = base.join("OpenPeriph");
-    // The app was called "Peripherals" before; carry its saved settings over once.
-    let old = base.join("Peripherals");
-    if !dir.exists() && old.is_dir() {
-        let _ = std::fs::rename(&old, &dir);
+    let dir = base.join("TidyPeripherals");
+    // The app had other names before; carry its saved settings over once.
+    for old in ["OpenPeriph", "Peripherals"].map(|name| base.join(name)) {
+        if !dir.exists() && old.is_dir() && std::fs::rename(&old, &dir).is_err() && !dir.exists() {
+            // something in it is in use: another time
+            return Some(old);
+        }
     }
     Some(dir)
 }

@@ -1,5 +1,5 @@
 //! A simulated Cooler Master SK620 running QMK with VIA, for tests, screenshots and trying the
-//! app without the keyboard (`openperiph --demo`).
+//! app without the keyboard (`tidyperipherals --demo`).
 
 use super::keycodes;
 use super::via::FakeKeyboard;

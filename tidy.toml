@@ -1,26 +1,31 @@
-# What tidy-kit's `tidy-pack` needs to make OpenPeriph's release files. Every key is explained in
+# What tidy-kit's `tidy-pack` needs to make TidyPeripherals's release files. Every key is explained in
 # crates/tidy-pack/src/config.rs of https://github.com/clawntl/tidy-kit.
-name = "OpenPeriph"
-program = "openperiph"
+name = "TidyPeripherals"
+program = "tidyperipherals"
 description = "Settings for keyboards, mice and monitors, without the vendor software"
 publisher = "clawntl"
-homepage = "https://github.com/clawntl/openperiph"
+homepage = "https://github.com/clawntl/TidyPeripherals"
 license = "AGPL-3.0-only"
 license_file = "LICENSE"
 files = ["README.md", "CHANGELOG.md", "docs/third-party.md"]
 
+# Its name up to 0.7.1: those versions update to this one.
+[formerly]
+name = "OpenPeriph"
+program = "openperiph"
+
 [windows]
 # Never change it: updates find the installed version by it.
 id = "OpenPeriph"
-icon = "assets/icons/openperiph.ico"
-running = ["OpenPeriph.Running"]
-# No `folders`: what is in %APPDATA%\OpenPeriph (remapped keys, imported definitions) cannot be read back
+icon = "assets/icons/tidyperipherals.ico"
+running = ["TidyPeripherals.Running", "OpenPeriph.Running"]
+# No `folders`: what is in %APPDATA%\TidyPeripherals (remapped keys, imported definitions) cannot be read back
 # from every device, so removing the app leaves it there.
 # The installer of versions up to 0.6.6.
 inno = "{0DC0E32C-BE0B-4132-B0F4-7D5BB88BD599}"
 
 [linux]
-icon = "packaging/linux/openperiph.svg"
+icon = "packaging/linux/tidyperipherals.svg"
 categories = ["Settings", "HardwareSettings", "Utility"]
 keywords = ["keyboard", "mouse", "QMK", "VIA", "keymap", "RGB", "lighting", "firmware", "monitor", "DDC"]
-rules = "packaging/linux/60-openperiph.rules"
+rules = "packaging/linux/60-tidyperipherals.rules"
