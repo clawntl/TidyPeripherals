@@ -1,16 +1,20 @@
 # Changelog
 
 Write changes under **Unreleased** as you make them. Releasing (Actions → Build → Run workflow)
-turns that heading into the new version, and the section becomes the release notes on GitHub.
+turns that heading into the new version, and the section becomes the release notes on GitHub and in the app: under
+`### New`, `### Improved` and `### Fixed`, a bold title and one short sentence for each change.
 
 ## Unreleased
 
-- OpenPeriph asks when there is an update, and shows what is new. A button at the bottom of the list at the left stays
-  until you install it.
-- **Windows:** the menu of the icon next to the clock says so too, with one silent notification for each version.
-- It looks for updates every 6 hours while it runs, not only when it starts. **Check for updates automatically** in
-  Settings switches this off.
-- The release notes in Settings are easier to read.
+### New
+
+- **Update question**: OpenPeriph asks once for each new version, and a button at the left stays until you install it.
+- **Updates next to the clock**: On Windows, the icon's menu says so too, with one silent notification for each version.
+
+### Improved
+
+- **Regular checks**: It looks for updates every 6 hours while it runs, unless you switch that off in Settings.
+- **Release notes**: They are sorted into new, improved and fixed.
 
 ## v0.7.1 (2026-12-29)
 
