@@ -129,6 +129,17 @@ fn cap(ui: &Ui, resp: &Response, parts: &[Rect], look: Cap, chosen: bool, text: 
     }
 }
 
+/// Which layer the keyboard above shows, as the first line of the card about the chosen key.
+fn layer_row<T: PartialEq + Copy>(ui: &mut Ui, layer: &mut T, layers: &[(T, &str)], width: f32) {
+    let choices: Vec<Choice<T>> = layers.iter().map(|l| Choice::new(l.0, l.1)).collect();
+    if tidy_ui::row(ui, "Layer", "", |ui| look::long_choice(ui, "Layer", layer, &choices, width)) {
+        // the keyboard is drawn before this
+        ui.ctx().request_repaint();
+    }
+    tidy_ui::rule(ui);
+    ui.add_space(8.0);
+}
+
 /// The chosen key, large, with what it does and what it is called.
 /// Without a label, the place for one.
 fn about_key(ui: &mut Ui, label: Option<(&str, Option<&str>)>, title: &str, lines: &[String]) {
@@ -188,29 +199,6 @@ fn kinds<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)],
 }
 
 impl App {
-    /// Which layer the page is about, at the right end of the tabs.
-    pub(super) fn layer_choice(&mut self, ui: &mut Ui) {
-        let i = self.selected;
-        if let Some(q) = self.devices[i].qmk.as_mut() {
-            let layers = q.snap.as_ref().map_or(0, |s| s.layers);
-            if layers == 0 {
-                return;
-            }
-            if layers > 8 {
-                let names: Vec<String> = (0..layers).map(|l| format!("Layer {l}")).collect();
-                let choices: Vec<Choice<usize>> = names.iter().enumerate().map(|(l, n)| Choice::new(l, n)).collect();
-                look::long_choice(ui, "Layer", &mut q.layer, &choices, 120.0);
-            } else {
-                let names: Vec<String> = (0..layers).map(|l| l.to_string()).collect();
-                let options: Vec<(usize, &str)> = names.iter().enumerate().map(|(l, n)| (l, n.as_str())).collect();
-                tidy_ui::segments(ui, &mut q.layer, &options);
-                look::text(ui, "Layer", Tone::Dim);
-            }
-        } else if self.device().driver.capabilities().fn_layer {
-            tidy_ui::segments(ui, &mut self.fn_layer, &[(false, "Normal"), (true, "With Fn held")]);
-        }
-    }
-
     // -----------------------------------------------------------------------------------------
     // Keyboards without QMK
 
@@ -262,11 +250,21 @@ impl App {
 
     fn key_editor(&mut self, ui: &mut Ui) {
         let (mut left, mut right) = look::halves(ui, ABOUT, 14.0);
+        let fn_layer = self.fn_layer;
+        let has_fn = self.device().driver.capabilities().fn_layer;
+        let layer = &mut self.fn_layer;
+        let mut layer_line = |ui: &mut Ui| {
+            if has_fn {
+                layer_row(ui, layer, &[(false, "Normal"), (true, "With Fn held")], 130.0);
+            }
+        };
         let Some(id) = self.selected_key else {
-            look::sheet(&mut left, |ui| tidy_ui::note(ui, "Pick a key above to change it."));
+            look::sheet(&mut left, |ui| {
+                layer_line(ui);
+                tidy_ui::note(ui, "Pick a key above to change it.");
+            });
             return;
         };
-        let fn_layer = self.fn_layer;
         let d = &self.devices[self.selected];
         let label = d.driver.layout().keys.iter().find(|k| k.id == id).map_or("?", |k| k.label);
         let usual = d.driver.default_description(id, fn_layer);
@@ -276,6 +274,7 @@ impl App {
         let mut new = None;
         let mut clear = false;
         look::sheet(&mut left, |ui| {
+            layer_line(ui);
             let title = match now {
                 KeyAction::Default => usual.clone(),
                 KeyAction::Disabled => "Does nothing".into(),
@@ -428,6 +427,9 @@ impl App {
         let kc = |code: u16| (code, keycodes::cap(code, custom).0, keycodes::name(code));
 
         look::sheet(&mut left, |ui| {
+            let names: Vec<String> = (0..layers).map(|l| l.to_string()).collect();
+            let all: Vec<(usize, &str)> = names.iter().enumerate().map(|(l, n)| (l, n.as_str())).collect();
+            layer_row(ui, &mut q.layer, &all, 80.0);
             let Some(((row, col), current)) = chosen.zip(current) else {
                 about_key(ui, None, "No key chosen", &["Pick a key above to change it.".into()]);
                 return;

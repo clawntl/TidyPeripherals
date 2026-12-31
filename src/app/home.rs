@@ -224,17 +224,8 @@ impl App {
         tidy_ui::heading_with(ui, &name, "", |ui| self.device_actions(ui));
         let kind = self.device().driver.info().kind;
         let tabs: Vec<(Tab, Glyph, &str)> = self.tabs().into_iter().map(|(tab, name)| (tab, tab_glyph(tab, kind), name)).collect();
-        ui.horizontal(|ui| {
-            tidy_ui::icon_tabs(ui, &mut self.tab, &tabs);
-            // what the whole page is about: a layer, a profile
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match self.tab {
-                Tab::Keys => self.layer_choice(ui),
-                Tab::Mouse => self.profile_choice(ui),
-                Tab::Lighting => self.light_choice(ui),
-                _ => {}
-            });
-        });
-        ui.add_space(8.0);
+        tidy_ui::icon_tabs(ui, &mut self.tab, &tabs);
+        ui.add_space(2.0);
         let updating = self.device().qmk.as_ref().and_then(|q| q.fw_progress());
         if let Some((stage, done)) = updating.filter(|_| self.tab != Tab::Settings) {
             tidy_ui::card(ui, None, |ui| firmware_progress(ui, &stage, done));

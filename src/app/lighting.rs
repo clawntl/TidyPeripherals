@@ -213,19 +213,6 @@ impl App {
     // -----------------------------------------------------------------------------------------
     // QMK keyboards: whatever menus their definition has
 
-    /// Which lights the page is about, if the keyboard has more than one kind.
-    pub(super) fn light_choice(&mut self, ui: &mut Ui) {
-        let i = self.selected;
-        let Some(q) = self.devices[i].qmk.as_mut() else { return };
-        let Some(snap) = &q.snap else { return };
-        let names: Vec<String> = snap.menus.iter().flat_map(|m| m.sections.iter().map(|s| if s.label == m.label { m.label.clone() } else { s.label.clone() })).collect();
-        q.section = q.section.min(names.len().saturating_sub(1));
-        if names.len() > 1 {
-            let choices: Vec<Choice<usize>> = names.iter().enumerate().map(|(i, n)| Choice::new(i, n)).collect();
-            look::long_choice(ui, "Lights", &mut q.section, &choices, 180.0);
-        }
-    }
-
     pub(super) fn qmk_lighting_page(&mut self, ui: &mut Ui) {
         let i = self.selected;
         let keys = self.keyboard_keys(i).0;
@@ -235,7 +222,18 @@ impl App {
         let Some(snap) = q.snap.as_mut() else { return };
         let menus = snap.menus.clone();
         let named = snap.named();
-        let Some(section) = menus.iter().flat_map(|m| m.sections.iter()).nth(q.section) else { return };
+        let sections: Vec<_> = menus.iter().flat_map(|m| m.sections.iter()).collect();
+        q.section = q.section.min(sections.len().saturating_sub(1));
+        let Some(section) = sections.get(q.section).copied() else { return };
+        // which lights the page is about, if there is more than one kind
+        let chosen = &mut q.section;
+        let mut lights = |ui: &mut Ui| {
+            if sections.len() > 1 {
+                let choices: Vec<Choice<usize>> = sections.iter().enumerate().map(|(i, s)| Choice::new(i, &s.label)).collect();
+                look::long_choice(ui, "Lights", chosen, &choices, LIST);
+                ui.add_space(8.0);
+            }
+        };
         let shown = |c: &Control| c.show_if.as_ref().is_none_or(|e| menus::show_if(e, &named));
         let bytes = |c: &Control| snap.values.get(&(c.channel, c.id)).cloned().unwrap_or_else(|| vec![0; c.len()]);
         let mut changes: Vec<(u8, u8, Vec<u8>)> = Vec::new();
@@ -247,13 +245,16 @@ impl App {
         let area = ui.available_rect_before_wrap();
         let mut right = if let Some((c, options)) = effects {
             let (mut left, right) = look::halves(ui, LIST, 18.0);
+            lights(&mut left);
             let now = c.number(&bytes(c));
             if let Some(n) = effect_list(&mut left, options.iter().map(|(name, v)| (name.clone(), *v == now))) {
                 changes.push((c.channel, c.id, c.bytes(options[n].1)));
             }
             right
         } else {
-            ui.new_child(egui::UiBuilder::new().max_rect(area))
+            let mut all = ui.new_child(egui::UiBuilder::new().max_rect(area));
+            lights(&mut all);
+            all
         };
         let ui = &mut right;
         let colour = section.controls.iter().find(|c| matches!(c.kind, ControlKind::Color));
