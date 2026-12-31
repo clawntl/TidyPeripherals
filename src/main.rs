@@ -30,7 +30,7 @@ const SMALLEST: [f32; 2] = [1040.0, 680.0];
 /// Starts next to the clock, without the window, if the icon is switched on. For the start with Windows.
 pub const TRAY: &str = "--tray";
 
-const HELP: &str = "openperiph [--tray] [--demo] [--look light|dark] [--small] [--no-update-check] [--find TEXT] [--monitor MODEL] [--page home|keys|lighting|colour|macros|settings|mouse|mouse-device|monitor|monitor-colour|monitor-motion|monitor-elmb|monitor-sync|monitor-overlays|monitor-care|monitor-windows|monitor-setup|monitor-device|monitor-hdr|monitor-silent|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
+const HELP: &str = "openperiph [--tray] [--demo] [--look light|dark] [--small] [--no-update-check] [--find TEXT] [--monitor MODEL] [--page home|keys|keys-none|lighting|colour|macros|settings|mouse|mouse-device|monitor|monitor-colour|monitor-motion|monitor-elmb|monitor-sync|monitor-overlays|monitor-care|monitor-windows|monitor-setup|monitor-device|monitor-hdr|monitor-silent|x78|x78-lighting|x78-any|about|fw-update|fw-replug|app-update|flashing] [--screenshot FILE.png [--click X,Y] [--after SECONDS]]";
 
 fn main() -> eframe::Result<()> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();

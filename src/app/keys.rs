@@ -130,11 +130,13 @@ fn cap(ui: &Ui, resp: &Response, parts: &[Rect], look: Cap, chosen: bool, text: 
 }
 
 /// The chosen key, large, with what it does and what it is called.
-fn about_key(ui: &mut Ui, label: (&str, Option<&str>), title: &str, lines: &[String]) {
+/// Without a label, the place for one.
+fn about_key(ui: &mut Ui, label: Option<(&str, Option<&str>)>, title: &str, lines: &[String]) {
     let t = Theme::of(ui.ctx());
     ui.horizontal(|ui| {
         let (r, resp) = ui.allocate_exact_size(vec2(54.0, 54.0), Sense::hover());
-        cap(ui, &resp, &[r], Cap::Plain, true, label);
+        let look = if label.is_some() { Cap::Plain } else { Cap::Locked };
+        cap(ui, &resp, &[r], look, label.is_some(), label.unwrap_or_default());
         ui.add_space(4.0);
         ui.vertical(|ui| {
             ui.set_width(ui.available_width());
@@ -283,7 +285,7 @@ impl App {
             if now != KeyAction::Default {
                 lines.push(format!("Usually {usual}"));
             }
-            about_key(ui, (label, None), &title, &lines);
+            about_key(ui, Some((label, None)), &title, &lines);
             ui.horizontal_wrapped(|ui| {
                 if tidy_ui::button_enabled(ui, now != KeyAction::Default, "As usual", Button::Normal).clicked() {
                     new = Some(KeyAction::Default);
@@ -414,13 +416,10 @@ impl App {
             return;
         };
         let (mut left, mut right) = look::halves(ui, ABOUT, 14.0);
-        let Some((row, col)) = q.key else {
-            look::sheet(&mut left, |ui| tidy_ui::note(ui, "Pick a key above to change it."));
-            return;
-        };
         let Some(snap) = q.snap.as_ref() else { return };
         let layer = q.layer;
-        let current = snap.keymap[layer][row as usize][col as usize];
+        let chosen = q.key;
+        let current = chosen.map(|(row, col)| snap.keymap[layer][row as usize][col as usize]);
         let layers = snap.layers;
         let macros = snap.macros.clone();
         let macro_count = snap.macro_count;
@@ -429,12 +428,16 @@ impl App {
         let kc = |code: u16| (code, keycodes::cap(code, custom).0, keycodes::name(code));
 
         look::sheet(&mut left, |ui| {
+            let Some(((row, col), current)) = chosen.zip(current) else {
+                about_key(ui, None, "No key chosen", &["Pick a key above to change it.".into()]);
+                return;
+            };
             let (main, sub) = keycodes::cap(current, custom);
             let mut lines = vec![keycodes::name(current), format!("Layer {layer}, row {row}, column {col}")];
             if let Some(text) = current.checked_sub(QK_MACRO).and_then(|n| macros.get(n as usize)).filter(|t| !t.is_empty()) {
                 lines.push(format!("Types {text}"));
             }
-            about_key(ui, (&main, sub.as_deref()), &keycodes::describe(current, custom), &lines);
+            about_key(ui, Some((&main, sub.as_deref())), &keycodes::describe(current, custom), &lines);
             ui.horizontal_wrapped(|ui| {
                 if tidy_ui::button_enabled(ui, current != KC_NO, "Off", Button::Normal).clicked() {
                     assign = Some(KC_NO);
@@ -447,6 +450,10 @@ impl App {
                 }
             });
         });
+        // what can be picked is there already, for when a key is chosen
+        if chosen.is_none() {
+            right.disable();
+        }
         look::sheet(&mut right, |ui| {
             let mut entered = false;
             ui.horizontal(|ui| {
@@ -474,7 +481,7 @@ impl App {
                 look::scroll(ui, "found", |ui| {
                     let mut all: Vec<(u16, String, String)> = keycodes::all().iter().map(|k| (k.code, keycodes::cap(k.code, custom).0, k.short.to_string())).collect();
                     all.extend((0..custom.len() as u16).map(|n| kc(QK_KB + n)));
-                    if let Some(c) = grid(ui, "Keys that fit", &all, Some(current), find) {
+                    if let Some(c) = grid(ui, "Keys that fit", &all, current, find) {
                         assign = Some(c);
                     }
                 });
@@ -482,7 +489,7 @@ impl App {
             }
             look::scroll(ui, ("picker", q.picker as u8), |ui| {
                 let mut one = |ui: &mut Ui, title: &str, items: &[(u16, String, String)]| {
-                    if let Some(c) = grid(ui, title, items, Some(current), "") {
+                    if let Some(c) = grid(ui, title, items, current, "") {
                         assign = Some(c);
                     }
                 };
@@ -585,8 +592,8 @@ impl App {
             });
         });
 
-        let Some(code) = assign else { return };
-        if code != current {
+        let Some((code, (row, col))) = assign.zip(chosen) else { return };
+        if Some(code) != current {
             if let Some(s) = q.snap.as_mut() {
                 s.keymap[layer][row as usize][col as usize] = code;
             }

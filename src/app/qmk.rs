@@ -192,7 +192,7 @@ impl App {
                 q.macro_dirty = false;
                 q.layer = q.layer.min(s.layers.saturating_sub(1));
                 q.snap = Some(s);
-                if !self.live && q.key.is_none() {
+                if !self.live && q.key.is_none() && self.page != "keys-none" {
                     q.key = Some((2, 1));
                 }
                 if self.page == "colour" {
