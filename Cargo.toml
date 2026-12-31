@@ -1,6 +1,6 @@
 [package]
 name = "tidyperipherals"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2021"
 description = "Open settings app for PC peripherals (QMK/VIA keyboards, CIY X78 keyboard, Attack Shark R5 ULTRA mouse, monitors) without the vendor software, for Windows and Linux"
 # Only these affect the build.

@@ -6,6 +6,8 @@ turns that heading into the new version, and the section becomes the release not
 
 ## Unreleased
 
+## v0.8.0 (2026-12-31)
+
 ### New
 
 - **New name**: OpenPeriph is now TidyPeripherals, to go with our other apps. Your settings, remapped keys, shortcuts and the start with Windows come along.
