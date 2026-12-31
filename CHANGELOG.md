@@ -13,6 +13,7 @@ turns that heading into the new version, and the section becomes the release not
 
 ### Improved
 
+- **Tabs with icons**: The pages of a device and of Settings have a picture above their name.
 - **Regular checks**: It looks for updates every 6 hours while it runs, unless you switch that off in Settings.
 - **Release notes**: They are sorted into new, improved and fixed.
 - **Keymap page**: The keys to pick from are in view before you choose a key, in place of a narrow empty box.

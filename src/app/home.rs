@@ -41,6 +41,29 @@ pub(super) fn ink(t: &Theme, status: Status) -> Color32 {
     }
 }
 
+/// The picture above the name of a device's page.
+fn tab_glyph(tab: Tab, kind: DeviceKind) -> Glyph {
+    match tab {
+        Tab::Keys => Glyph::Keyboard,
+        Tab::Lighting => Glyph::Lamp,
+        Tab::Mouse => Glyph::Meter,
+        Tab::Macros => Glyph::Play,
+        Tab::Picture => Glyph::Picture,
+        Tab::Colour => Glyph::Drop,
+        Tab::Motion => Glyph::Fast,
+        Tab::Overlays => Glyph::Crosshair,
+        Tab::Care => Glyph::Shield,
+        Tab::Windows => Glyph::Window,
+        Tab::Setup => Glyph::Sliders,
+        Tab::Settings => match kind {
+            DeviceKind::Mouse => Glyph::Mouse,
+            DeviceKind::Monitor => Glyph::Monitor,
+            // the keyboard itself stands for its keys
+            _ => Glyph::Gear,
+        },
+    }
+}
+
 impl App {
     pub(super) fn open_device(&mut self, i: usize) {
         if self.selected != i {
@@ -199,9 +222,10 @@ impl App {
         self.fix_tab();
         let name = self.device().driver.info().name.clone();
         tidy_ui::heading_with(ui, &name, "", |ui| self.device_actions(ui));
-        let tabs = self.tabs();
+        let kind = self.device().driver.info().kind;
+        let tabs: Vec<(Tab, Glyph, &str)> = self.tabs().into_iter().map(|(tab, name)| (tab, tab_glyph(tab, kind), name)).collect();
         ui.horizontal(|ui| {
-            tidy_ui::segments(ui, &mut self.tab, &tabs);
+            tidy_ui::icon_tabs(ui, &mut self.tab, &tabs);
             // what the whole page is about: a layer, a profile
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match self.tab {
                 Tab::Keys => self.layer_choice(ui),

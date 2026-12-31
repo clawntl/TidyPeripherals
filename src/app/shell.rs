@@ -205,8 +205,8 @@ impl App {
 
     fn settings_page(&mut self, ui: &mut Ui) {
         tidy_ui::heading(ui, "Settings", "");
-        let tabs = [(Section::General, "General"), (Section::Devices, "Supported devices"), (Section::Updates, "Updates")];
-        tidy_ui::tabs(ui, &mut self.section, &tabs);
+        let tabs = [(Section::General, Glyph::Gear, "General"), (Section::Devices, Glyph::Grid, "Supported devices"), (Section::Updates, Glyph::Download, "Updates")];
+        tidy_ui::icon_tabs(ui, &mut self.section, &tabs);
         look::scroll(ui, self.section as u8, |ui| match self.section {
             Section::General => self.general(ui),
             Section::Devices => self.supported(ui),
