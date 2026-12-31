@@ -22,7 +22,7 @@ Options:
 - `--releases <address>`, in debug builds only, looks for updates at a pretend GitHub: a server that has
   `/repos/clawntl/openperiph/releases?per_page=100`. With `--screenshot`, it shows the question about an update.
 - `--screenshot <file.png> --page <page>` draws the window, saves a picture and exits. Pages: `home`,
-  `keys`, `lighting`, `colour`, `macros`, `settings`, `mouse`, `mouse-device`, `x78`, `x78-lighting`,
+  `keys`, `keys-none` (no key chosen), `lighting`, `colour`, `macros`, `settings`, `mouse`, `mouse-device`, `x78`, `x78-lighting`,
   `x78-any`, `about`, `fw-update`, `fw-replug`, `app-update`, `flashing`, `monitor`, `monitor-colour`,
   `monitor-motion`, `monitor-elmb`, `monitor-sync`, `monitor-overlays`, `monitor-care`, `monitor-windows`,
   `monitor-setup`, `monitor-device`, `monitor-hdr`, `monitor-silent`. `--small` draws the smallest window. `--click X,Y` (repeatable)
