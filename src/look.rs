@@ -1,5 +1,5 @@
 //! Small controls that tidy-ui does not have, drawn with the colours and sizes of its theme alone.
-//! The same file is in CAN Bench, Open Logic and OpenPeriph: change it in all three, or better, move
+//! The same file is in TidyCAN, TidyLogic and TidyPeripherals: change it in all three, or better, move
 //! what proves useful into tidy-ui.
 #![allow(dead_code)]
 

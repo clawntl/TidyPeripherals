@@ -13,7 +13,7 @@ What differed from the plan, what was decided on the way, and what is still open
   (63 instead of 60). It took about 9 seconds, the capabilities string included.
 - When a monitor gives no capabilities string, no string from another source is put in its place, although
   AsusDisplay carries some: a code from such a string is not one that the monitor advertised.
-- `/etc/modules-load.d/openperiph.conf` and `modprobe` are part of **Allow access**. The package loads the
+- `/etc/modules-load.d/tidyperipherals.conf` and `modprobe` are part of **Allow access**. The package loads the
   module with a udev rule on the graphics card.
 
 ## Phase 2: settings and worker
@@ -56,9 +56,9 @@ What differed from the plan, what was decided on the way, and what is still open
 - `src/monitor/asus.rs` has the settings, `src/monitor/frames.rs` the steps between off, VRR and ELMB.
 - The gains are locked unless the colour temperature is User, as the plan's table says. The monitor does not say so
   itself.
-- If ELMB stays greyed out after VRR was turned off, OpenPeriph waits up to 12 seconds, puts VRR back and says that it
+- If ELMB stays greyed out after VRR was turned off, TidyPeripherals waits up to 12 seconds, puts VRR back and says that it
   needs more than 85 Hz. The reason is from the manual; the monitor does not give one.
-- While ELMB Sync is on, OpenPeriph does not touch VRR: nobody has tried what happens then.
+- While ELMB Sync is on, TidyPeripherals does not touch VRR: nobody has tried what happens then.
 - The firmware is the maximum of `FF`, written as in the menu: `MCM102`.
 - The monitor lists none of the values that mean "nothing" for its two shortcut buttons, so that is not offered.
 
@@ -125,13 +125,13 @@ What differed from the plan, what was decided on the way, and what is still open
 
 ## Open points
 
-- **PG27UCWM with a smaller picture:** in its 24.5" and square modes it says "Dolby Vision" while HDR is off. OpenPeriph
+- **PG27UCWM with a smaller picture:** in its 24.5" and square modes it says "Dolby Vision" while HDR is off. TidyPeripherals
   then takes HDR for on and locks some settings that could be changed.
 
 - **Linux was not tried.** There was no Linux computer. The code was checked with the compiler for Linux only.
   That includes the udev rule that loads `i2c-dev`.
 - **Two monitors with the same picture on Windows** (mirrored): Windows does not say which handle belongs to
-  which, so OpenPeriph refuses and says why.
+  which, so TidyPeripherals refuses and says why.
 - **Linux without `/sys/class/drm` connectors** (NVIDIA's driver with `modeset=0`): monitors are not found.
 - **Menu paths** of aspect control, sniper zoom, DisplayPort version, DSC and Power Sync on the XG27ACSR: the owner can
   read them off the monitor. They go into `MENU_ONLY` in `src/app/display.rs`.

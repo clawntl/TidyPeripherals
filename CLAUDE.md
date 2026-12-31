@@ -1,4 +1,4 @@
-# CLAUDE.md: working on OpenPeriph
+# CLAUDE.md: working on TidyPeripherals
 
 **Mockups first** (owner, 2026-12-31): before you create or change a user interface, here or in tidy-kit, make mockups
 of several options that really differ, with the kit's controls and in both themes, show the pictures and let the owner

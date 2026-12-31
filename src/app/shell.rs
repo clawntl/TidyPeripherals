@@ -24,15 +24,15 @@ pub enum Section {
     Updates,
 }
 
-const PAGE: &str = "https://github.com/clawntl/openperiph";
+const PAGE: &str = "https://github.com/clawntl/TidyPeripherals";
 
 /// `releases` is the address of a pretend GitHub, for checks.
 pub fn updates(releases: Option<String>) -> Updates {
-    let mut app = update::App::new("clawntl/openperiph", "openperiph", env!("CARGO_PKG_VERSION"));
+    let mut app = update::App::new("clawntl/TidyPeripherals", "tidyperipherals", env!("CARGO_PKG_VERSION"));
     if let Some(address) = releases {
         app.api = address;
     }
-    Updates::new("OpenPeriph", app)
+    Updates::new("TidyPeripherals", app)
 }
 
 pub(super) fn options(s: &Settings) -> Options {
@@ -239,7 +239,7 @@ impl App {
             tidy_ui::card(ui, Some("Windows"), |ui| self.with_windows(ui));
         }
         tidy_ui::card(ui, Some("About"), |ui| {
-            tidy_ui::row(ui, "OpenPeriph", concat!("Version ", env!("CARGO_PKG_VERSION"), ", AGPL-3.0"), |ui| {
+            tidy_ui::row(ui, "TidyPeripherals", concat!("Version ", env!("CARGO_PKG_VERSION"), ", AGPL-3.0"), |ui| {
                 if tidy_ui::button(ui, "View on GitHub", Button::Normal).clicked() {
                     self.browse(PAGE);
                 }
@@ -265,11 +265,11 @@ impl App {
         tidy_ui::row(ui, name, if tray { "Without its window, only the icon" } else { "Opens the window when you sign in" }, |ui| {
             // it can be changed in Windows' own settings too
             let known = self.starts.filter(|(at, _)| at.elapsed().as_secs() < 2).map(|(_, on)| on);
-            let mut on = known.unwrap_or_else(|| tidy_app::startup::is_on("OpenPeriph"));
+            let mut on = known.unwrap_or_else(|| tidy_app::startup::is_on("TidyPeripherals"));
             if tidy_ui::switch(ui, name, &mut on).changed() && self.live {
-                if let Err(e) = tidy_app::startup::set("OpenPeriph", crate::TRAY, on) {
+                if let Err(e) = tidy_app::startup::set("TidyPeripherals", crate::TRAY, on) {
                     self.set_status(format!("The start with Windows is not changed: {e}"), false);
-                    on = tidy_app::startup::is_on("OpenPeriph");
+                    on = tidy_app::startup::is_on("TidyPeripherals");
                 }
                 self.starts = None;
             }

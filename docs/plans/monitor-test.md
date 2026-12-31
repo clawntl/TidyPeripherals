@@ -3,7 +3,7 @@
 One session, from harmless to disruptive. Tick a box when it is right. If not, leave it empty and write on the **Note**
 line what happened instead. **If group 1 fails, stop there:** everything else rests on it.
 
-OpenPeriph has only read this monitor so far. The first change it makes is yours, in group 2.
+TidyPeripherals has only read this monitor so far. The first change it makes is yours, in group 2.
 
 What every change should do: the monitor follows within a second, the app shows the new value and keeps showing it,
 and nothing else changes unless the list says so.
@@ -18,8 +18,8 @@ written down, so no box is ticked and no setting became "confirmed" by it.
 
 ## Before
 
-- [ ] AsusDisplay, display-toolkit's probe and any other monitor program are closed. An installed OpenPeriph too.
-- [ ] `target\release\openperiph.exe` is started from the project folder.
+- [ ] AsusDisplay, display-toolkit's probe and any other monitor program are closed. An installed TidyPeripherals too.
+- [ ] `target\release\tidyperipherals.exe` is started from the project folder.
 - [ ] **Device → Copy report**, pasted into a file `report-before.txt`. It has every value to go back to.
 - [ ] You know where **All Reset** is in the monitor's own menu, in case you want everything back at once.
 - [ ] HDR is off in Windows.

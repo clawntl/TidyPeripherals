@@ -1,4 +1,4 @@
-# OpenPeriph: lets the signed-in user use these devices without root.
+# TidyPeripherals: lets the signed-in user use these devices without root.
 # Other QMK keyboards get a line added by the app's "Allow access" button.
 
 # Cooler Master SK620 running QMK, and its Holtek bootloader (firmware updates)

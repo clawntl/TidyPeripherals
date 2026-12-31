@@ -222,8 +222,8 @@ impl Content {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                let settings = device.as_ref().map_or("Open OpenPeriph".into(), |d| format!("Settings of {}", d.name));
-                let buttons = [("Quit OpenPeriph", Glyph::Power, Ask::Quit), (&settings, Glyph::Gear, Ask::Settings(device.as_ref().map(|d| d.index)))];
+                let settings = device.as_ref().map_or("Open TidyPeripherals".into(), |d| format!("Settings of {}", d.name));
+                let buttons = [("Quit TidyPeripherals", Glyph::Power, Ask::Quit), (&settings, Glyph::Gear, Ask::Settings(device.as_ref().map(|d| d.index)))];
                 for (name, glyph, what) in buttons {
                     if tidy_ui::tool(ui, glyph, name).on_hover_text(name).clicked() {
                         ask(what);
@@ -449,7 +449,7 @@ impl Tray {
         let (tx, asked) = channel();
         let (theirs, ctx) = (shared.clone(), ctx.clone());
         let mut content = Content::default();
-        let icon = tidy_tray::Tray::start("OpenPeriph", WIDTH, move |ui, panel| {
+        let icon = tidy_tray::Tray::start("TidyPeripherals", WIDTH, move |ui, panel| {
             let shown = theirs.lock().unwrap_or_else(PoisonError::into_inner).clone();
             content.show(ui, panel, &shown, &mut |ask| {
                 let _ = tx.send(ask);
@@ -460,7 +460,7 @@ impl Tray {
     }
 
     fn update(&mut self, shown: Shown) {
-        let mut tip = "OpenPeriph".to_string();
+        let mut tip = "TidyPeripherals".to_string();
         if let Some(version) = &shown.update {
             tip += &format!("\nVersion {version} is available");
         }
@@ -551,7 +551,7 @@ impl App {
             return;
         }
         if self.tray.away || !ctx.input(|i| i.focused) {
-            t.icon.notify(&format!("OpenPeriph {version} is available"), "Click here to update.");
+            t.icon.notify(&format!("TidyPeripherals {version} is available"), "Click here to update.");
         }
         self.settings.value.told_update = Some(version);
         self.save_settings();
@@ -969,11 +969,11 @@ mod tests {
         }
     }
 
-    /// `OPENPERIPH_PICTURES=<folder> cargo test menu_pictures -- --ignored` draws the menu with simulated devices.
+    /// `TIDYPERIPHERALS_PICTURES=<folder> cargo test menu_pictures -- --ignored` draws the menu with simulated devices.
     #[test]
     #[ignore]
     fn menu_pictures() {
-        let folder = std::path::PathBuf::from(std::env::var_os("OPENPERIPH_PICTURES").expect("a folder"));
+        let folder = std::path::PathBuf::from(std::env::var_os("TIDYPERIPHERALS_PICTURES").expect("a folder"));
         let ctx = egui::Context::default();
         let args = ["--demo", "--page", "monitor"].map(String::from);
         let mut app = App::new(&ctx, &args, false, false, Default::default());

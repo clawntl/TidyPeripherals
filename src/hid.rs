@@ -630,7 +630,7 @@ pub fn collections(vid: u16, pid: u16) -> Vec<Collection> {
 
 /// Where the rule file goes.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub const UDEV_RULES: &str = "/etc/udev/rules.d/61-openperiph-local.rules";
+pub const UDEV_RULES: &str = "/etc/udev/rules.d/61-tidyperipherals-local.rules";
 
 /// The rule line for one device.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -658,7 +658,7 @@ pub fn install_usb_udev_rules(ids: &[(u16, u16)]) -> Result<(), String> {
 }
 
 /// The rules for monitors, which are reached over the I2C lines of a graphics card (PCI class 03): who may use
-/// them, and that the kernel's module for them is loaded. The same as in packaging/linux/60-openperiph.rules.
+/// them, and that the kernel's module for them is loaded. The same as in packaging/linux/60-tidyperipherals.rules.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub const MONITOR_RULES: [&str; 2] = [
     "SUBSYSTEM==\"i2c-dev\", KERNEL==\"i2c-[0-9]*\", ATTRS{class}==\"0x03*\", TAG+=\"uaccess\"",
@@ -679,7 +679,7 @@ pub fn install_monitor_access() -> Result<(), String> {
 #[cfg(target_os = "linux")]
 fn install_rule_lines(lines: &[String], monitors: bool) -> Result<(), String> {
     let existing = std::fs::read_to_string(UDEV_RULES).unwrap_or_default();
-    let mut text = if existing.is_empty() { "# OpenPeriph: let the signed-in user talk to these devices' HID interfaces\n".to_string() } else { existing.clone() };
+    let mut text = if existing.is_empty() { "# TidyPeripherals: let the signed-in user talk to these devices' HID interfaces\n".to_string() } else { existing.clone() };
     for line in lines {
         let line = line.clone();
         if !existing.contains(&line) {
@@ -694,11 +694,11 @@ fn install_rule_lines(lines: &[String], monitors: bool) -> Result<(), String> {
     if text == existing && !monitors {
         return Ok(());
     }
-    let tmp = std::env::temp_dir().join("openperiph-udev.rules");
+    let tmp = std::env::temp_dir().join("tidyperipherals-udev.rules");
     std::fs::write(&tmp, &text).map_err(|e| e.to_string())?;
     let (module, also) = if monitors {
         (
-            "mkdir -p /etc/modules-load.d && echo i2c-dev > /etc/modules-load.d/openperiph.conf && modprobe i2c-dev && ",
+            "mkdir -p /etc/modules-load.d && echo i2c-dev > /etc/modules-load.d/tidyperipherals.conf && modprobe i2c-dev && ",
             " --subsystem-match=i2c-dev && udevadm settle --timeout=5",
         )
     } else {
@@ -732,7 +732,7 @@ mod tests {
 
     #[test]
     fn the_package_has_the_same_rules_for_monitors() {
-        let packaged = include_str!("../packaging/linux/60-openperiph.rules");
+        let packaged = include_str!("../packaging/linux/60-tidyperipherals.rules");
         for rule in MONITOR_RULES {
             assert!(packaged.lines().any(|l| l == rule), "{rule}");
         }

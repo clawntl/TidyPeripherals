@@ -286,7 +286,7 @@ impl App {
                 download_url: String::new(),
                 sha256: None,
                 page_url: format!("https://github.com/{}/releases", src.repo),
-                notes: "## Changes in 1.0.1\n- Fn+. is volume down and Fn+? volume up (Fn+, stays mute).\n- Caps Lock lights the Caps Lock key.\n- OpenPeriph can see the firmware version.".into(),
+                notes: "## Changes in 1.0.1\n- Fn+. is volume down and Fn+? volume up (Fn+, stays mute).\n- Caps Lock lights the Caps Lock key.\n- TidyPeripherals can see the firmware version.".into(),
             }));
             match self.page.as_str() {
                 "fw-update" => self.fw_popup = Some(i),

@@ -4,7 +4,7 @@
 use std::io::Read;
 use std::time::Duration;
 
-const AGENT: &str = concat!("OpenPeriph/", env!("CARGO_PKG_VERSION"));
+const AGENT: &str = concat!("TidyPeripherals/", env!("CARGO_PKG_VERSION"));
 
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(15)).timeout_read(Duration::from_secs(30)).build()

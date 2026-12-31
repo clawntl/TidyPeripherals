@@ -189,7 +189,7 @@ fn untransform(raw: &[u8], chip: &Chip, read: fn(usize, u8) -> u8) -> Vec<u8> {
 fn identify<'a, L: IspLink>(isp: &mut L, chip: &Chip, known: &'a [Bootloader]) -> Result<&'a Bootloader, String> {
     let raw = read_raw(isp, chip, chip.firmware_size, chip.bootloader_size, &|_| {})?;
     known.iter().find(|b| md5_hex(&untransform(&raw, chip, b.read)) == b.md5).ok_or_else(|| {
-        "This keyboard's bootloader isn't one OpenPeriph knows, so it hasn't been touched. Nothing was changed; unplug the keyboard and plug it back in.".to_string()
+        "This keyboard's bootloader isn't one TidyPeripherals knows, so it hasn't been touched. Nothing was changed; unplug the keyboard and plug it back in.".to_string()
     })
 }
 
@@ -582,7 +582,7 @@ mod tests {
         let mut boot = FakeBoot::new();
         let img = image_from(hex_image().as_bytes(), &SH68F89, 0x258A, 0x0016).unwrap();
         let e = flash_with(&mut boot, &SH68F89, &img, &|_, _| {}).unwrap_err();
-        assert!(e.contains("isn't one OpenPeriph knows"), "{e}");
+        assert!(e.contains("isn't one TidyPeripherals knows"), "{e}");
         assert!(!boot.erased);
     }
 

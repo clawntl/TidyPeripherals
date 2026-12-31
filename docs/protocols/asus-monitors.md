@@ -1,7 +1,7 @@
 # ASUS monitors over DDC/CI
 
 What ASUS's monitors do with the maker's own DDC/CI codes, by product line. These are facts in our own words, gathered
-to make OpenPeriph work with the monitors. No code, text or picture of ASUS's is in here.
+to make TidyPeripherals work with the monitors. No code, text or picture of ASUS's is in here.
 
 All codes are hexadecimal. `E9 low` and `E9 high` are the two bytes of one 16 bit value.
 
@@ -19,7 +19,7 @@ All codes are hexadecimal. `E9 low` and `E9 high` are the two bytes of one 16 bi
 |---|---|
 | Confirmed | Written and read back on a real monitor, or seen to follow its menu |
 | Two sources | ASUS's own code, plus ASUS's reference or a reading from a real monitor |
-| One source | Anything less. OpenPeriph shows the value and offers **Try it** |
+| One source | Anything less. TidyPeripherals shows the value and offers **Try it** |
 | Unknown | Only in the report, never written |
 
 A setting that a monitor does not list in its capabilities string is never offered, whatever a table here says.
@@ -57,7 +57,7 @@ disassembler, and 23 of the functions that write were read again with Ghidra. Bo
 8. **Locks:** see "What locks what".
 9. **Order and waits:** see "Order and waits".
 10. **No capabilities string:** the app tries 20 times, keeps the last good string per monitor, and carries strings for
-    the PG49WCD, PG34WCDM, PG32UCDM, XG27ACDNG and two for ProArt. They are the ones AsusDisplay has. OpenPeriph does
+    the PG49WCD, PG34WCDM, PG32UCDM, XG27ACDNG and two for ProArt. They are the ones AsusDisplay has. TidyPeripherals does
     not use them in place of a missing one.
 11. **Everything else the app offers:** ambient light (ProArt), position sensor, triple mode, six-axis hue, KVM
     inputs, all below.
@@ -93,7 +93,7 @@ E4–E7 or F5–F8. The app asks up to 60 times before it gives up (App, AD).
 
 The XG27UQ was made for ASUS's earlier DisplayWidget. There `EF` is Shadow Boost, so it does not answer like a monitor
 with a table. AsusDisplay worked it out on its branch `xg27uq-old-layout`, and the owner of an XG27UQ tried it
-(its issue 11). OpenPeriph takes a gaming monitor for one of these if `EF` can be read but is no vendor value, and `DC`
+(its issue 11). TidyPeripherals takes a gaming monitor for one of these if `EF` can be read but is no vendor value, and `DC`
 lists 11, 12 and 13, which no other table has.
 
 | Code | Setting | Values | Status |
@@ -101,7 +101,7 @@ lists 11, 12 and 13, which no other table has.
 | `DC` | GameVisual | 3 Cinema, B Scenery, D sRGB, E User, 11 Racing, 12 RTS/RPG, 13 FPS, 14 MOBA, 23 Night Vision | Confirmed |
 | `72` | Gamma, low byte | 50 1.8, 64 2.0, 78 2.2, 8C 2.4, 96 2.5, A0 2.6 | Two sources |
 | `EC` | Crosshair. **Not the reset of a mode** | 0 off; dot 5 red, 6 green, 7 cyan; target 1 red, 2 green; cross 3 red, 4 green; more in 8 to B | Confirmed |
-| `95`, `96` | Where the crosshair is, across and down | 0 to a maximum that changes with the crosshair. The largest is 52 more than it says for the two targets; OpenPeriph keeps to what it says | Confirmed |
+| `95`, `96` | Where the crosshair is, across and down | 0 to a maximum that changes with the crosshair. The largest is 52 more than it says for the two targets; TidyPeripherals keeps to what it says | Confirmed |
 | `EE` | Timer | minutes: 0, 30, 40, 50, 60, 90 | Confirmed |
 | `F6` | FPS counter | 0 off, 1 number, 2 bars | Confirmed |
 | `97`, `98` | Where the timer and the counter are | 0 to maximum | Confirmed |
@@ -113,11 +113,11 @@ lists 11, 12 and 13, which no other table has.
 | `E9`, `EB`, `F3`, `F4` | Key lock, power key lock, dynamic dimming, USB hub | 0, 1 | One source, not offered |
 | `E6`, `F2` | | | Unknown |
 
-The owner said that everything works but the far edge of the crosshair. "One source" is what OpenPeriph makes of the
+The owner said that everything works but the far edge of the crosshair. "One source" is what TidyPeripherals makes of the
 settings that were not named one by one.
 
 `EE` on the older table needs care: the PG49WCD and XG27UQ list `EE(00 1E 28 32 3C 5A)`, which is 0, 30, 40, 50, 60 and
-90, so a timer and no power saving. OpenPeriph offers `EE` as power saving only when it lists nothing but 0 and 1.
+90, so a timer and no power saving. TidyPeripherals offers `EE` as power saving only when it lists nothing but 0 and 1.
 
 ## Settings that all lines share
 
@@ -133,13 +133,13 @@ settings that were not named one by one.
 | `D6` | Power | 1 on, 5 off | MCCS, Own | Two sources |
 | `E6` | Blue light filter | 0 to maximum | App, Ref, DT | Confirmed |
 | `E9` | Menu timeout (low, seconds), transparency (high) | 0 to maximum of each byte | Ref, Own | Two sources |
-| `EB` | Menu keys | 0 close, 1 open, 2 up, 3 down, 4 right, 5 left, 6 enter, 7 back. 8 input, 9 QuickFit, A and B the shortcut keys, C self-calibration: not sent by OpenPeriph | App, Ref, DT | Confirmed for 0–7 |
+| `EB` | Menu keys | 0 close, 1 open, 2 up, 3 down, 4 right, 5 left, 6 enter, 7 back. 8 input, 9 QuickFit, A and B the shortcut keys, C self-calibration: not sent by TidyPeripherals | App, Ref, DT | Confirmed for 0–7 |
 | `EC` | Reset this picture mode | 1; `FF` all modes | App, Ref | Two sources |
 | `EF`, `FF` | Table and vendor; firmware and panel | read only | App, AD, Own | Two sources |
 | `FB` | Shortcut key 1 (high), 2 (low) | see each line | App, Ref, Own | Two sources |
 | `FC` | bit 0 power light, 1 power key lock, 2 key lock, 3 mute, 4 input detection | switches | Ref, DT, Own | Confirmed |
 
-The PG32UCDM lists its crosshairs without 0. OpenPeriph offers "off" all the same, or one could not be switched off again.
+The PG32UCDM lists its crosshairs without 0. TidyPeripherals offers "off" all the same, or one could not be switched off again.
 
 In `FC`, 1 is on. Changing one bit reads the value first, changes that bit and writes the rest back.
 
@@ -209,7 +209,7 @@ As above, with these differences: power saving, ASCR and HDR mode as in "Two tab
 | Code | Bits | Setting | Values | Sources | Status |
 |---|---|---|---|---|---|
 | `45` | | Protection | 0 low, 1 middle, 2 high, 3 own choice. Only at 3 do the switches below matter one by one. Read `FD` and `F9` again half a second later | App, Ref | Two sources |
-| `47` | | Sensitivity of the proximity sensor | read only for OpenPeriph: display-toolkit saw a write reset it | App, Ref, DT | Confirmed |
+| `47` | | Sensitivity of the proximity sensor | read only for TidyPeripherals: display-toolkit saw a write reset it | App, Ref, DT | Confirmed |
 | `C5` | | Anti-flicker | maximum 1: switch, else levels. The screen changes mode; 0 of 0 is locked | App, Ref, DT | Confirmed |
 | `F8` | | Pixel cleaning reminder | 0 off, 2, 4, 8 hours | App, Ref, AD | Two sources |
 | `F9` | | Screen move | 0 off, 1 light, 2 middle, 3 strong. All four if nothing is listed. Newer table only | App, Ref | Two sources |
@@ -221,7 +221,7 @@ As above, with these differences: power saving, ASCR and HDR mode as in "Two tab
 | `FD` | bit B, C | Dim the taskbar, dim split-screen edges | switches | App, Ref, DT | Confirmed |
 | `FD` | bit D, E | Outer dimming, whole-screen dimming | switches | App, Ref, DT | Confirmed |
 
-**Bit 4 of `FD` is a command.** Some monitors do not take it back after the cleaning (AD). So OpenPeriph sends it only
+**Bit 4 of `FD` is a command.** Some monitors do not take it back after the cleaning (AD). So TidyPeripherals sends it only
 to start the cleaning. In every other change of `FD` it is 0, whatever was read. That is the one exception to "write the
 rest back". For ten minutes after a start, nothing is written to `FD` at all.
 
@@ -317,7 +317,7 @@ No capabilities string of such a monitor was found in any source.
 While `F4` is 0, `F5` to `F7` read 0 of 0 on the PG27UCWM (DT), so they cannot be changed before. Some monitors list no
 values for `F5`; then those of `60` count.
 
-OpenPeriph does not offer `F6` and the upper half of `F7`: the PG32UCWM lists 0000, 0100 and 0200 as the upper half
+TidyPeripherals does not offer `F6` and the upper half of `F7`: the PG32UCWM lists 0000, 0100 and 0200 as the upper half
 of `F6`, which are colour spaces in `DC` and not picture modes, and 0 to 4 for `F7`, whose meaning is not known.
 
 `F4` is offered up to its maximum: 5 has only the equal split, 6 one of the others, 7 and up both.

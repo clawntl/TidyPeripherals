@@ -8,7 +8,9 @@ turns that heading into the new version, and the section becomes the release not
 
 ### New
 
-- **Update question**: OpenPeriph asks once for each new version, and a button at the left stays until you install it.
+- **New name**: OpenPeriph is now TidyPeripherals, to go with our other apps. Your settings, remapped keys, shortcuts and the start with Windows come along.
+- **Arch and CachyOS, this once**: The app cannot install this update itself. Run `sudo pacman -U` with the `.pkg.tar.zst` file, and answer yes when pacman asks to remove `openperiph`.
+- **Update question**: TidyPeripherals asks once for each new version, and a button at the left stays until you install it.
 - **Updates next to the clock**: On Windows, the icon's menu says so too, with one silent notification for each version.
 
 ### Improved

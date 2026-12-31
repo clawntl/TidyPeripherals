@@ -1,6 +1,6 @@
 # Monitors
 
-OpenPeriph changes a monitor's own settings through the video cable, with **DDC/CI**. No USB cable is needed. Most
+TidyPeripherals changes a monitor's own settings through the video cable, with **DDC/CI**. No USB cable is needed. Most
 monitors with DisplayPort, HDMI or USB-C can do it; in some it has to be turned on in the menu. A laptop's own screen
 cannot.
 
@@ -15,7 +15,7 @@ input, volume, mute, menu language, turning it off, and its resets.
 
 ## ASUS
 
-ASUS monitors have many settings of their own. What OpenPeriph shows depends on the line and on what the monitor lists.
+ASUS monitors have many settings of their own. What TidyPeripherals shows depends on the line and on what the monitor lists.
 
 | Line | Names begin with | What works | Tried on hardware |
 |---|---|---|---|
@@ -44,7 +44,7 @@ If yours is one of them, a report helps, also when all is well.
 ### Only in the monitor's menu
 
 **ELMB Sync** and the clarity position cannot be switched from the PC. ASUS's own software cannot do it either.
-OpenPeriph sees when ELMB Sync is on (XG27ACSR) and has a button that opens the menu. Aspect control, the sniper's zoom,
+TidyPeripherals sees when ELMB Sync is on (XG27ACSR) and has a button that opens the menu. Aspect control, the sniper's zoom,
 overclocking, the DisplayPort version, DSC and Power Sync are in the menu only as well.
 
 ## Locked settings
@@ -54,7 +54,7 @@ in the way, and **Show** goes there.
 
 ## Try it
 
-Some settings are known from one source only. They are off until you press **Try it**: OpenPeriph changes the setting
+Some settings are known from one source only. They are off until you press **Try it**: TidyPeripherals changes the setting
 once and asks whether the monitor did it. "Yes, keep" makes it an ordinary setting, "Put it back" undoes it.
 
 ## It does not answer
@@ -70,12 +70,12 @@ once and asks whether the monitor did it. "Yes, keep" makes it an ordinary setti
 On the monitor's **Device** page:
 
 - **Copy report** copies what the monitor can do and how it is set, without its serial number. Paste it into a
-  [monitor report](https://github.com/clawntl/openperiph/issues/new?template=monitor_report.yml).
+  [monitor report](https://github.com/clawntl/TidyPeripherals/issues/new?template=monitor_report.yml).
 - **Watch for changes** shows which code a setting in the monitor's menu uses. It only reads.
 
 ## Not included
 
 Firmware updates for monitors, self-calibration, and switching HDR on, which the operating system does.
 
-OpenPeriph is not affiliated with ASUS. Details: [DDC/CI](../protocols/ddc-ci.md),
+TidyPeripherals is not affiliated with ASUS. Details: [DDC/CI](../protocols/ddc-ci.md),
 [ASUS's codes](../protocols/asus-monitors.md).

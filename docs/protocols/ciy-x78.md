@@ -117,7 +117,7 @@ Direction when reading back from the keyboard: the original never decodes the ke
 
 The effects only take the 7 basic colours. **Game mode** instead shows one of five stored colour
 groups, in which every key has its own full RGB colour. This is how the original sets colours
-such as orange; OpenPeriph's **Any colour** fills group M5 with one colour and selects it.
+such as orange; TidyPeripherals's **Any colour** fills group M5 with one colour and selects it.
 
 Message (data channel): `06 09 addr 00 40 00 00 00` + 792 bytes + zeros to 1032. Each message
 carries two groups of 396 bytes. Addresses start at `GaoshouAddr` = 0xAC (read at 0x43b3f6) and
@@ -136,7 +136,7 @@ green and blue order is right (checked on the keyboard, 2026-11-27).
 Which slot is which LED: filling only the keys' matrix slots (the key table's numbering) left
 some LEDs dark on the keyboard, so the slots are probably the LEDs' own numbers (the last
 number, "light index", of each `[KEY]` line in Cfg.ini), which this app doesn't have yet.
-OpenPeriph's Any colour fills all 132 slots, which doesn't depend on it.
+TidyPeripherals's Any colour fills all 132 slots, which doesn't depend on it.
 
 Then Game mode with that group: profile byte 4 = `01`, byte 5 = `0F`, byte 6 = `20` + group
 (M5 = `24`). The original sends colour groups before the final settings write, 40 ms after each
@@ -144,12 +144,12 @@ Then Game mode with that group: profile byte 4 = `01`, byte 5 = `0F`, byte 6 = `
 
 Notes:
 
-- OpenPeriph only uses M5, whose message has no second group, so groups M1–M4 (which the keyboard
+- TidyPeripherals only uses M5, whose message has no second group, so groups M1–M4 (which the keyboard
   can't report back) are never overwritten.
-- Game mode has no brightness setting: OpenPeriph scales the RGB values by the brightness level
+- Game mode has no brightness setting: TidyPeripherals scales the RGB values by the brightness level
   (5, 25, 50, 75, 100 %).
 - When a flag at 0x5cf034 is set, the original copies a colour given to slot 35 (Space), 57 or
-  100 (Up) into the other two; OpenPeriph gives all three the colour.
+  100 (Up) into the other two; TidyPeripherals gives all three the colour.
 - Fn + 1…5 switches between M1…M5 on the keyboard (`[FN]` codes `0x0b000020…24`).
 - **Not yet tried on a keyboard.**
 

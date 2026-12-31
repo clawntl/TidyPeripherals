@@ -1,6 +1,6 @@
 # Third-party code
 
-OpenPeriph is AGPL-3.0-only. Its monitor support contains code and tables ported from two projects under the
+TidyPeripherals is AGPL-3.0-only. Its monitor support contains code and tables ported from two projects under the
 MIT licence, whose notices follow. Each file that has something from them says so at its top.
 
 ## AsusDisplay
