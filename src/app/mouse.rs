@@ -7,23 +7,23 @@ use tidy_ui::{size, Button, Choice, Glyph, Theme};
 use super::{App, Msg};
 use crate::art;
 use crate::device::{MouseSpec, MouseState};
-use crate::look::{self, Tone};
+use crate::look;
 
 /// Space for the picture of the mouse.
 const PICTURE: f32 = 190.0;
+/// How wide the choice of a profile under it is.
+const PROFILE: f32 = 140.0;
 
 impl App {
-    /// The profiles on the mouse, at the right end of the tabs.
+    /// Which of the profiles on the mouse the page shows.
     pub(super) fn profile_choice(&mut self, ui: &mut Ui) {
         let i = self.selected;
         let Some(spec) = self.device().driver.mouse_spec(false) else { return };
         let Some(m) = &self.device().mouse else { return };
         let mut profile = m.profile;
-        let names: Vec<String> = (1..=spec.profiles).map(|p| p.to_string()).collect();
-        let options: Vec<(u8, &str)> = names.iter().enumerate().map(|(p, n)| (p as u8 + 1, n.as_str())).collect();
-        let picked = tidy_ui::segments(ui, &mut profile, &options);
-        look::text(ui, "Profile on the mouse", Tone::Dim);
-        if !picked {
+        let names: Vec<String> = (1..=spec.profiles).map(|p| format!("Profile {p}")).collect();
+        let choices: Vec<Choice<u8>> = names.iter().enumerate().map(|(p, n)| Choice::new(p as u8 + 1, n)).collect();
+        if !look::long_choice(ui, "Profile on the mouse", &mut profile, &choices, PROFILE) {
             return;
         }
         let d = &mut self.devices[i];
@@ -61,7 +61,9 @@ impl App {
             let wide = ui.available_width() > 760.0;
             let top = ui.available_rect_before_wrap();
             if wide {
-                let picture = Rect::from_min_size(top.min, vec2(PICTURE, 226.0));
+                let picture = Rect::from_min_size(top.min, vec2(PICTURE, 186.0));
+                let under = Rect::from_center_size(pos2(picture.center().x, picture.bottom() + 20.0), vec2(PROFILE, size::CONTROL));
+                self.profile_choice(&mut ui.new_child(egui::UiBuilder::new().id_salt("profile").max_rect(under)));
                 self.device_art(ui, i, picture.shrink2(vec2(20.0, 14.0)).with_max_y(picture.bottom() - 34.0), false);
                 let t = Theme::of(ui.ctx());
                 ui.painter().text(pos2(picture.center().x, picture.bottom() - 24.0), Align2::CENTER_CENTER, where_, regular(size::SMALL + 0.5), t.dim);
@@ -69,6 +71,11 @@ impl App {
                     ui.painter().text(pos2(picture.center().x, picture.bottom() - 8.0), Align2::CENTER_CENTER, format!("Firmware {f}"), regular(size::SMALL), t.dim);
                 }
             }
+            if !wide {
+                self.profile_choice(ui);
+                ui.add_space(8.0);
+            }
+            let top = ui.available_rect_before_wrap();
             let mut stages = ui.new_child(egui::UiBuilder::new().id_salt("stages").max_rect(top.with_min_x(top.left() + if wide { PICTURE + 14.0 } else { 0.0 })));
             self.stages(&mut stages, &mut m, &spec);
             ui.advance_cursor_after_rect(Rect::from_min_max(top.min, pos2(top.right(), stages.min_rect().bottom().max(if wide { top.top() + 226.0 } else { 0.0 }))));
